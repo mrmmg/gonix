@@ -99,7 +99,7 @@ func check(e *env, args []string) error {
 	c := &lint.Checker{
 		Manager: e.svc.Manager, ConfigDir: e.svc.Config.Nginx.ConfigDir, HTTPDir: e.svc.Config.Nginx.HTTPSnippetsDir,
 		SnippetsDir: e.svc.Config.ErrorPages.SnippetsDirectory, AccessListDir: e.svc.Config.AccessLists.Directory,
-		CheckUpstreams: !*noUpstreams,
+		Naming: e.svc.Manager.Naming, CheckUpstreams: !*noUpstreams,
 	}
 	findings, err := c.Run(context.Background())
 	if err != nil {

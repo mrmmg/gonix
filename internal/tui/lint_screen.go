@@ -24,6 +24,7 @@ func newLintChecker(deps Deps, upstreams bool) *lint.Checker {
 		HTTPDir:        deps.Config.Nginx.HTTPSnippetsDir,
 		SnippetsDir:    deps.Config.ErrorPages.SnippetsDirectory,
 		AccessListDir:  deps.Config.AccessLists.Directory,
+		Naming:         deps.Manager.Naming,
 		CheckUpstreams: upstreams,
 	}
 }

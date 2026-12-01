@@ -48,6 +48,8 @@ type Checker struct {
 	HTTPDir       string // http-level snippets (conf.d)
 	SnippetsDir   string // server-level snippets
 	AccessListDir string
+	// Naming is how nginx loads files from sites-enabled.
+	Naming nginx.HostNaming
 	// CheckUpstreams dials every reverse-proxy upstream.
 	CheckUpstreams bool
 	// ExpiryWarning is how long before expiry a certificate is reported.
@@ -66,6 +68,17 @@ func (c *Checker) Run(ctx context.Context) ([]Finding, error) {
 	var out []Finding
 	add := func(sev Severity, target, format string, args ...any) {
 		out = append(out, Finding{sev, target, fmt.Sprintf(format, args...)})
+	}
+
+	for _, h := range c.Naming.Misnamed(hostList) {
+		if h.BrokenSymlink {
+			continue
+		}
+		sev, what := Warning, "is disabled, and would be ignored once enabled"
+		if h.Enabled {
+			sev, what = Error, "is enabled but nginx is not serving it"
+		}
+		add(sev, h.FileName, "%s: %s. Run `gonix host fix-names` to rename it", what, c.Naming.Explain(h.FileName))
 	}
 
 	// Server names claimed by more than one enabled host: Nginx answers

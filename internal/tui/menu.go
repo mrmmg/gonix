@@ -16,6 +16,7 @@ type mainMenu struct {
 	menu    *simpleMenu
 	actions []int           // mi* action of each row, in display order
 	alerts  []string        // certificates that are expired or about to be
+	naming  []string        // hosts nginx does not load, and why
 	update  *update.Release // a newer GoNix release, when one is known
 }
 
@@ -63,7 +64,7 @@ func newMainMenu(deps Deps) *mainMenu {
 		{title: "Lab", desc: "a separate Nginx with hand-written test hosts, for trying GoNix"},
 		{title: "Exit", desc: ""},
 	}
-	m := &mainMenu{deps: deps, alerts: certAlerts(deps)}
+	m := &mainMenu{deps: deps, alerts: certAlerts(deps), naming: namingAlerts(deps)}
 	if !inLab && deps.Config.Update.Check {
 		if rel, ok := knownRelease(deps); ok {
 			m.update = &rel
@@ -185,6 +186,9 @@ func (s *mainMenu) View(width, height int) string {
 	if inLab {
 		body += dangerStyle.Render("LAB: changes go to the lab's Nginx ("+s.deps.Config.Nginx.ConfigDir+"), not the real server") + "\n"
 	}
+	if len(s.naming) > 0 {
+		body += callout(width-4, calloutDanger, "Some hosts are not loaded by nginx", s.naming) + "\n"
+	}
 	if len(s.alerts) > 0 {
 		body += callout(width-4, calloutDanger, "Certificates need attention", s.alerts) + "\n"
 	}
@@ -231,4 +235,26 @@ func certNameWidth(certs []certificates.Certificate) int {
 		w = max(w, len([]rune(c.Domain)))
 	}
 	return w
+}
+
+// namingAlerts lists the hosts whose file name does not match what
+// nginx.conf loads from sites-enabled, with the reason.
+func namingAlerts(deps Deps) []string {
+	list, err := deps.Manager.ListHosts()
+	if err != nil {
+		return nil
+	}
+	bad := deps.Manager.Naming.Misnamed(list)
+	if len(bad) == 0 {
+		return nil
+	}
+	out := []string{deps.Manager.Naming.Explain(bad[0].FileName) + "."}
+	for i, h := range bad {
+		if i == 5 {
+			out = append(out, fmt.Sprintf("… and %d more", len(bad)-5))
+			break
+		}
+		out = append(out, "  "+h.ServerName+"  ("+h.FileName+")")
+	}
+	return append(out, "Fix: run `sudo gonix host fix-names`, or see Config Check.")
 }
