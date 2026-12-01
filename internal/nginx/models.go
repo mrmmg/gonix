@@ -194,6 +194,10 @@ type Host struct {
 	// (see adopted.go). Such a file is edited in place, directive by
 	// directive, instead of being re-rendered from the template.
 	Adopted *Adoption
+	// FileSuffix, when not empty, is the ending chosen for a new host's
+	// file name (".conf", ".service", ...) instead of the detected one. It
+	// is not stored: an existing host keeps the file it has.
+	FileSuffix string
 }
 
 // Adoption ties an adopted host to its file.

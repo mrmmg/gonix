@@ -61,6 +61,8 @@ gonix host add <domain> --redirect https://target.com [--code 301|302|307|308] [
 gonix host set <domain> [same flags] [--aliases "a b"|none] [--websocket on|off]
                         [--maintenance on|off [--bypass "IP ..."]] [--access-log on|off]
                         [--satisfy any|all]   # IP list OR Basic Auth (any) vs both (all)
+gonix host add <domain> ... [--ext .conf]     # file extension; only for servers whose nginx.conf loads several kinds
+gonix host fix-names [--include-unmanaged]    # rename host files nginx ignores (wrong extension)
 gonix host enable|disable <domain>
 gonix host delete <domain> --yes
 gonix host path add <domain> /api/ --upstream http://127.0.0.1:4000 [--ip-list N] [--rate-limit N]
@@ -98,7 +100,7 @@ gonix stream enable|disable <name> | delete <name> --yes
 ### Diagnostics and recovery
 
 ```bash
-gonix check --json                                 # conflicts, missing files, expiring certs, dead upstreams
+gonix check --json                                 # conflicts, missing files, host files nginx ignores, expiring certs, dead upstreams
 gonix logs <domain> --summary --json               # top clients, paths, 5xx
 gonix logs <domain> --filter "status:5xx" --lines 20
 gonix logs <domain> --error --lines 50

@@ -74,6 +74,7 @@ func Build(cfgPath string) (*Services, error) {
 		renderer.Build = build
 	}
 	manager := nginx.NewManager(cfg.Nginx.SitesAvailable, cfg.Nginx.SitesEnabled, renderer)
+	manager.Naming = ResolveHostNaming(cfg)
 	validator := nginx.NewValidator(cfg.Nginx.BinaryPath)
 	validator.ConfigFile = cfg.Nginx.ConfigFile
 	systemSvc := system.NewService(cfg.Nginx.BinaryPath)
@@ -184,4 +185,14 @@ func Build(cfgPath string) (*Services, error) {
 		Backups:     backups,
 		Snippets:    snippetWriter,
 	}, nil
+}
+
+// ResolveHostNaming works out how new host files must be named, from the
+// include directives of this server's nginx.conf unless configured.
+func ResolveHostNaming(cfg *config.Config) nginx.HostNaming {
+	override := cfg.Nginx.HostFileSuffix
+	if override == "-" {
+		return nginx.HostNaming{Known: false}
+	}
+	return nginx.ResolveNaming(cfg.Nginx.ConfigDir, cfg.Nginx.ConfigFile, cfg.Nginx.SitesEnabled, override)
 }

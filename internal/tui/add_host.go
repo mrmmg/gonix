@@ -137,6 +137,18 @@ func newAddHostWizard(deps Deps) *wizardScreen {
 		})
 	}
 
+	// Offer the file extension only when nginx.conf loads more than one.
+	if sfx := deps.Manager.Naming.Suffixes(); len(sfx) > 1 {
+		var labels []string
+		for _, x := range sfx {
+			labels = append(labels, nginx.SuffixLabel(x))
+		}
+		fields = append(fields, wizardField{
+			Key: "file_suffix", Label: "File name extension (nginx.conf loads several kinds from sites-enabled):",
+			Kind: fieldChoice, Options: labels,
+		})
+	}
+
 	return newWizard("Add New Host", fields, func(values map[string]string) (screen, tea.Cmd) {
 		return finishAddHost(deps, values, certs)
 	}, func() (screen, tea.Cmd) { return nil, navPop() }).withReview(addHostSummary(certs))
@@ -233,6 +245,9 @@ func finishAddHost(deps Deps, v map[string]string, certs certChoices) (screen, t
 		AccessLog:  true,
 		ErrorLog:   true,
 	}
+	if label, ok := v["file_suffix"]; ok {
+		h.FileSuffix = nginx.SuffixFromLabel(label)
+	}
 
 	aliases, err := hosts.ParseAliases(v["aliases"], v["domain"])
 	if err != nil {
@@ -292,7 +307,7 @@ func finishAddHost(deps Deps, v map[string]string, certs certChoices) (screen, t
 	if _, err := deps.HostService.CreateHost(backgroundCtx(), h); err != nil {
 		return newResultScreen(deps, "Add New Host", false, err.Error(), newMainMenu(deps)), nil
 	}
-	_ = deps.HostService.EnableHost(backgroundCtx(), h.ServerName)
+	_ = deps.HostService.EnableHost(backgroundCtx(), deps.Manager.FileFor(h))
 
 	return newResultScreen(deps, "Add New Host", true,
 		fmt.Sprintf("Host %s was created and enabled successfully.", h.ServerName),

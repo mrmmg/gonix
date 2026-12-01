@@ -78,6 +78,10 @@ type NginxConfig struct {
 	// level, where GoNix may place the stream { } block that includes
 	// StreamsDir (Debian/Ubuntu: /etc/nginx/modules-enabled).
 	MainIncludeDir string `yaml:"main_include_dir"`
+	// HostFileSuffix is appended to the domain to name a new host file
+	// (".conf", ".service", ...). Empty detects it from the include
+	// directives of nginx.conf; set "-" to force no suffix.
+	HostFileSuffix string `yaml:"host_file_suffix"`
 	// HTTPPort and HTTPSPort are the ports new hosts listen on.
 	HTTPPort  int `yaml:"http_port"`
 	HTTPSPort int `yaml:"https_port"`

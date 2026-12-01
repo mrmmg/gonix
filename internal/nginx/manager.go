@@ -16,6 +16,28 @@ type Manager struct {
 	SitesAvailable string
 	SitesEnabled   string
 	Renderer       *Renderer
+	// Naming says how new host files are named so nginx loads them from
+	// sites-enabled. The zero value adds no suffix.
+	Naming HostNaming
+}
+
+// FileFor returns the sites-available file name of h. A host that already
+// has a file keeps its name; a new one is named after the domain plus
+// whatever nginx.conf requires (see HostNaming).
+func (m *Manager) FileFor(h Host) string {
+	if h.Adopted != nil {
+		return h.Adopted.FileName
+	}
+	name := m.Naming.Name(h.ServerName)
+	if h.FileSuffix != "" {
+		name = h.ServerName + h.FileSuffix
+	}
+	for _, c := range []string{name, h.ServerName} {
+		if _, err := os.Lstat(filepath.Join(m.SitesAvailable, c)); err == nil {
+			return c
+		}
+	}
+	return name
 }
 
 // NewManager builds a Manager rooted at the given sites-available/enabled
@@ -161,7 +183,7 @@ func (m *Manager) RawConfig(fileName string) (string, error) {
 	return string(data), nil
 }
 
-// WriteHost renders h and writes it to sites-available/<h.ConfigFile()>. It
+// WriteHost renders h and writes it to sites-available/<FileFor(h)>. It
 // does not enable the host or validate the resulting configuration;
 // callers should use a higher level workflow (see internal/hosts) for that.
 //
@@ -172,7 +194,8 @@ func (m *Manager) WriteHost(h Host) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(m.SitesAvailable, h.ConfigFile())
+	file := m.FileFor(h)
+	path := filepath.Join(m.SitesAvailable, file)
 	if h.Adopted != nil {
 		cur, err := os.ReadFile(path)
 		if err != nil {
@@ -182,7 +205,7 @@ func (m *Manager) WriteHost(h Host) error {
 			return fmt.Errorf("%s changed since it was read; nothing was written, try again", path)
 		}
 	}
-	return m.WriteFile(h.ConfigFile(), content)
+	return m.WriteFile(file, content)
 }
 
 // WriteFile writes content to sites-available/fileName.

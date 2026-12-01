@@ -224,3 +224,76 @@ func TestDryRunChangesNothing(t *testing.T) {
 		t.Errorf("changes = %+v", plan.Changes)
 	}
 }
+
+func TestCreateHostUsesNginxFileSuffix(t *testing.T) {
+	svc, available, enabled := newTestService(t, true)
+	svc.Manager.Naming = nginx.HostNaming{Known: true, Patterns: []string{"*.conf"}, Suffix: ".conf"}
+	if _, err := svc.CreateHost(context.Background(), testHost("a.example.com")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(available, "a.example.com.conf")); err != nil {
+		t.Fatalf("file without suffix: %v", err)
+	}
+	if err := svc.EnableHost(context.Background(), svc.Manager.FileFor(testHost("a.example.com"))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(enabled, "a.example.com.conf")); err != nil {
+		t.Fatalf("link without suffix: %v", err)
+	}
+}
+
+func TestFixNames(t *testing.T) {
+	svc, available, enabled := newTestService(t, true)
+	svc.Manager.Naming = nginx.HostNaming{Known: true, Patterns: []string{"*.conf", "*.service"}, Suffix: ".conf"}
+	svc.Manager.Naming.Patterns = []string{"*.conf", "*.service"}
+	m := svc.Manager
+	managed := nginx.Host{}
+	_ = managed
+	write := func(name, body string, enable bool) {
+		_ = os.WriteFile(filepath.Join(available, name), []byte(body), 0o644)
+		if enable {
+			_ = m.Enable(name)
+		}
+	}
+	svc.Manager.Naming = nginx.HostNaming{}
+	if _, err := svc.CreateHost(context.Background(), testHost("m.test")); err != nil { // managed, no suffix
+		t.Fatal(err)
+	}
+	_ = m.Enable("m.test")
+	write("hand.test", "server { server_name hand.test; }\n", true)
+	write("ok.service", "server { server_name ok.test; }\n", true)
+	svc.Manager.Naming = nginx.HostNaming{Known: true, Patterns: []string{"*.conf", "*.service"}, Suffix: ".conf"}
+
+	res, err := svc.FixNames(context.Background(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Renamed) != 1 || res.Renamed[0][1] != "m.test.conf" || len(res.Skipped) != 1 {
+		t.Fatalf("result = %+v", res)
+	}
+	for _, f := range []string{"m.test.conf", "hand.test", "ok.service"} {
+		if _, err := os.Stat(filepath.Join(available, f)); err != nil {
+			t.Errorf("%s missing: %v", f, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(enabled, "m.test.conf")); err != nil {
+		t.Errorf("link not moved: %v", err)
+	}
+	if res, _ := svc.FixNames(context.Background(), true); len(res.Renamed) != 1 || res.Renamed[0][0] != "hand.test" {
+		t.Errorf("include-unmanaged result = %+v", res)
+	}
+}
+
+func TestFixNamesRollsBackWhenNginxRejects(t *testing.T) {
+	svc, available, _ := newTestService(t, false)
+	svc.Manager.Naming = nginx.HostNaming{}
+	_ = os.WriteFile(filepath.Join(available, "h.test"), []byte("server {}\n"), 0o644)
+	_ = svc.Manager.Enable("h.test")
+	svc.Manager.Naming = nginx.HostNaming{Known: true, Patterns: []string{"*.conf"}, Suffix: ".conf"}
+	if _, err := svc.FixNames(context.Background(), true); err == nil {
+		t.Fatal("expected an error")
+	}
+	if _, err := os.Stat(filepath.Join(available, "h.test")); err != nil || !svc.Manager.IsEnabled("h.test") {
+		t.Fatal("rename was not rolled back")
+	}
+}

@@ -23,6 +23,7 @@ func init() {
 		command{path: "host add", args: "<domain> (--upstream URL | --group NAME | --root DIR | --redirect URL) [flags]",
 			summary: "Create and enable a host", write: true, run: hostAdd},
 		command{path: "host set", args: "<domain> [flags]", summary: "Change a host's settings", write: true, run: hostSet},
+		command{path: "host fix-names", args: "[--include-unmanaged]", summary: "Rename host files nginx does not load (wrong file extension)", write: true, run: hostFixNames},
 		command{path: "host enable", args: "<domain>", summary: "Enable a host", write: true, run: hostToggle(true)},
 		command{path: "host disable", args: "<domain>", summary: "Disable a host (its file is kept)", write: true, run: hostToggle(false)},
 		command{path: "host delete", args: "<domain> --yes", summary: "Delete a host (a backup is kept)", write: true, run: hostDelete},
@@ -248,6 +249,7 @@ type hostFlags struct {
 	code                                     int
 	noPreservePath, websocket, noForward     bool
 	ssl                                      string
+	ext                                      string
 	http2, http3, forceHTTPS                 bool
 	disabled                                 bool
 	presets, ipList, rateLimit, countryList  string
@@ -265,6 +267,9 @@ func (f *hostFlags) register(fs *flag.FlagSet, forSet bool) {
 	fs.StringVar(&f.redirect, "redirect", "", "redirect every request to this URL or domain")
 	fs.IntVar(&f.code, "code", 301, "redirect status code (301, 302, 307, 308)")
 	fs.BoolVar(&f.noPreservePath, "no-preserve-path", false, "redirect without the request path and query")
+	if !forSet {
+		fs.StringVar(&f.ext, "ext", "", "file name extension of the new host (e.g. .conf); default: detected from nginx.conf")
+	}
 	fs.StringVar(&f.ssl, "ssl", "", "certificate name in the certificates directory (or none)")
 	fs.BoolVar(&f.http2, "http2", true, "enable HTTP/2 with SSL")
 	fs.BoolVar(&f.http3, "http3", false, "also listen for HTTP/3 (QUIC)")
@@ -356,6 +361,12 @@ func hostAdd(e *env, args []string) error {
 	if h.ServerAlias, err = hosts.ParseAliases(strings.Join(f.aliases, " "), h.ServerName); err != nil {
 		return err
 	}
+	if f.ext != "" {
+		if err := e.svc.Manager.Naming.ValidSuffix(f.ext); err != nil {
+			return usageErr("--ext: %v", err)
+		}
+		h.FileSuffix = f.ext
+	}
 	switch {
 	case f.root != "":
 		h.Mode, h.Root = nginx.ModeStatic, f.root
@@ -388,7 +399,7 @@ func hostAdd(e *env, args []string) error {
 	}
 	msg := "Host " + h.ServerName + " created"
 	if !f.disabled {
-		if err := e.svc.HostService.EnableHost(ctx, h.ServerName); err != nil {
+		if err := e.svc.HostService.EnableHost(ctx, e.svc.Manager.FileFor(h)); err != nil {
 			return fmt.Errorf("host created but not enabled: %w", err)
 		}
 		msg += " and enabled"
@@ -827,4 +838,27 @@ func pathRemove(e *env, args []string) error {
 		return err
 	}
 	return e.done("Location " + pos[1] + " removed from " + h.ServerName + ".")
+}
+
+func hostFixNames(e *env, args []string) error {
+	fs := flag.NewFlagSet("host fix-names", flag.ContinueOnError)
+	all := fs.Bool("include-unmanaged", false, "also rename hand-written and adopted files")
+	if _, err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	res, err := e.svc.HostService.FixNames(context.Background(), *all)
+	if err != nil {
+		return err
+	}
+	return e.show(res, func(w io.Writer) {
+		for _, r := range res.Renamed {
+			fmt.Fprintf(w, "%s -> %s\n", r[0], r[1])
+		}
+		for _, s := range res.Skipped {
+			fmt.Fprintln(w, "skipped", s)
+		}
+		if len(res.Renamed) == 0 {
+			fmt.Fprintln(w, "Nothing to rename.")
+		}
+	})
 }

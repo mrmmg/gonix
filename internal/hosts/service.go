@@ -51,7 +51,7 @@ type ApplyResult struct {
 // there before), runs `nginx -t`, and rolls back automatically if the test
 // fails. It never leaves the live configuration in a broken state.
 func (s *Service) applyAndValidate(ctx context.Context, h nginx.Host, action string) (ApplyResult, error) {
-	fileName := h.ConfigFile()
+	fileName := s.Manager.FileFor(h)
 	availablePath := filepath.Join(s.Manager.SitesAvailable, fileName)
 
 	if s.DryRun != nil {
@@ -356,4 +356,70 @@ func AdoptionNotes(rep nginx.AdoptionReport) []string {
 		out = append(out, "custom locations (kept as written): "+strings.Join(rep.Custom, ", "))
 	}
 	return out
+}
+
+// RenameResult lists what FixNames renamed and what it left alone.
+type RenameResult struct {
+	Renamed [][2]string // old, new file names
+	Skipped []string    // why a file was left as it is
+}
+
+// FixNames renames every host file nginx does not load so that it matches
+// the include patterns of nginx.conf. Hand-written and adopted files keep
+// their names unless includeAll is set. Everything is backed up first, and
+// rolled back when nginx -t fails.
+func (s *Service) FixNames(ctx context.Context, includeAll bool) (RenameResult, error) {
+	var res RenameResult
+	list, err := s.Manager.ListHosts()
+	if err != nil {
+		return res, err
+	}
+	n := s.Manager.Naming
+	if n.Unbuildable {
+		return res, fmt.Errorf("nginx.conf loads only %s from sites-enabled; a file name cannot be built from that, so set nginx.host_file_suffix", strings.Join(n.Patterns, ", "))
+	}
+	for _, h := range n.Misnamed(list) {
+		if h.BrokenSymlink {
+			continue
+		}
+		if !includeAll && (!h.Managed || h.Adopted != nil) {
+			res.Skipped = append(res.Skipped, h.FileName+": not created by GoNix (use --include-unmanaged to rename it too)")
+			continue
+		}
+		res.Renamed = append(res.Renamed, [2]string{h.FileName, h.FileName + n.Suffix})
+	}
+	if len(res.Renamed) == 0 {
+		return res, nil
+	}
+	if s.DryRun != nil {
+		for _, r := range res.Renamed {
+			s.DryRun.RecordNote("rename host " + r[0] + " -> " + r[1])
+		}
+		return res, nil
+	}
+	var done [][2]string
+	undo := func() {
+		for i := len(done) - 1; i >= 0; i-- {
+			_ = s.Manager.Rename(done[i][1], done[i][0])
+		}
+	}
+	for _, r := range res.Renamed {
+		if _, err := s.Backups.Save(r[0], filepath.Join(s.Manager.SitesAvailable, r[0])); err != nil {
+			undo()
+			return RenameResult{}, fmt.Errorf("creating backup: %w", err)
+		}
+		if err := s.Manager.Rename(r[0], r[1]); err != nil {
+			undo()
+			s.audit("hosts_renamed", r[0], audit.ResultFailure, err)
+			return RenameResult{}, err
+		}
+		done = append(done, r)
+	}
+	if err := s.testAndReload(ctx); err != nil {
+		undo()
+		s.audit("hosts_renamed", "all", audit.ResultFailure, err)
+		return RenameResult{}, err
+	}
+	s.audit("hosts_renamed", fmt.Sprintf("%d files", len(done)), audit.ResultSuccess, nil)
+	return res, nil
 }
