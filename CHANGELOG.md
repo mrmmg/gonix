@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-12-01
+
+### Added
+
+- **hosts:** Name host files after what nginx.conf loads from sites-enabled ([65a1dc2](https://github.com/mrmmg/gonix/commit/65a1dc2965fa6c140643c2cfe74b64cf0e801b53))
+- **check:** Report host files nginx does not load, and why ([49b2f43](https://github.com/mrmmg/gonix/commit/49b2f435d1a0bc9d4307f423fb640d4387b525ba))
+- **lab:** Choose how the lab's nginx.conf includes sites-enabled ([cdff5c5](https://github.com/mrmmg/gonix/commit/cdff5c5c18b019b57d06bb8cdfa937c6ae5ca6b8))
+
+### Documentation
+
+- File extensions of host files, fix-names and the lab include style ([ca525fb](https://github.com/mrmmg/gonix/commit/ca525fb6bd8bb3fae24da05f1ca15590f38e9e20))
+
 ## [2.3.2] - 2026-11-09
 
 ### Fixed
@@ -168,6 +180,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add go run instructions for local dev and more test examples ([508133a](https://github.com/mrmmg/gonix/commit/508133ac6fd490f09c6b8c0e38899861dde02455))
 - Mention both installers in default config header comment ([248bc15](https://github.com/mrmmg/gonix/commit/248bc158dc2379d2dacc8699782e1e67a6cc2f77))
 
+[2.4.0]: https://github.com/mrmmg/gonix/compare/v2.3.2...v2.4.0
 [2.3.2]: https://github.com/mrmmg/gonix/compare/v2.3.1...v2.3.2
 [2.3.1]: https://github.com/mrmmg/gonix/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/mrmmg/gonix/compare/v2.2.0...v2.3.0
