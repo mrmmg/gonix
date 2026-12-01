@@ -14,9 +14,11 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/mrmmg/gonix/internal/hosts"
+	"github.com/mrmmg/gonix/internal/nginx"
 )
 
 // Scenario is a kind of hand-written test host.
@@ -97,6 +99,9 @@ func (l *Lab) AddHost(ctx context.Context, st *State, scenario, domain string) (
 		domain = ""
 	}
 	file := sc.fileName(domain)
+	if pats, err := sitesPatterns(st.Include); err == nil && !nginx.LoadedBy(pats, file) {
+		file += strings.TrimPrefix(pats[0], "*") // so this lab's nginx.conf loads it
+	}
 	available := filepath.Join(st.Dir, "sites-available", file)
 	enabled := filepath.Join(st.Dir, "sites-enabled", file)
 	if _, err := os.Lstat(available); err == nil {

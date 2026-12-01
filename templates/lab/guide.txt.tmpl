@@ -8,6 +8,7 @@ system's Nginx ({{ .SystemConfig }}) or its service.
   Nginx         systemd unit {{ .Unit }} ({{ if .Active }}running{{ else }}stopped{{ end }}), config {{ .Dir }}/nginx.conf
   Ports         HTTP {{ .HTTPPort }}, HTTPS {{ .HTTPSPort }} (certificates are self-signed)
   Backends      {{ .BackendA }} answers "backend A", {{ .BackendB }} answers "backend B"
+  sites-enabled loaded with: {{ .Patterns }}  (the lab's nginx.conf; see "TRY THE FILE EXTENSION CHECK")
   GoNix         instance "{{ .Instance }}" ({{ .InstanceFile }})
 
 WORKING IN THE LAB
@@ -26,6 +27,17 @@ Requests to the test domains, without editing /etc/hosts:
         curl -sk -i --resolve "$h:{{ .HTTPPort }}:127.0.0.1" --resolve "$h:{{ .HTTPSPort }}:127.0.0.1" "$@"; }
   t http://<domain>:{{ .HTTPPort }}/
   t https://<domain>:{{ .HTTPSPort }}/
+
+TRY THE FILE EXTENSION CHECK
+----------------------------
+Real servers differ: Debian includes sites-enabled/*, others sites-enabled/*.conf.
+GoNix reads the include lines of nginx.conf, names new host files to match, and
+warns about files nginx would ignore. To try it, Reset Lab and choose a different
+"include" style, or edit {{ .Dir }}/nginx.conf by hand, then:
+
+  sudo gonix --instance {{ .Instance }} check --no-upstreams     # lists files nginx ignores, and why
+  sudo gonix --instance {{ .Instance }} host fix-names --dry-run # shows the renames
+  sudo gonix --instance {{ .Instance }} host fix-names           # renames files and links, runs nginx -t
 
 TEST HOSTS
 ----------

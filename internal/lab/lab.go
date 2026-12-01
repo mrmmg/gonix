@@ -64,6 +64,7 @@ type State struct {
 	BackendB  string    `json:"backend_b"`
 	Created   time.Time `json:"created"`
 	Hosts     []Host    `json:"hosts"`
+	Include   string    `json:"include,omitempty"` // see Options.Include
 }
 
 // Host is a test host the lab created.
@@ -79,6 +80,35 @@ type Options struct {
 	HTTPPort, HTTPSPort int
 	// Samples adds one test host of every scenario.
 	Samples bool
+	// Include is how the lab's nginx.conf loads sites-enabled: IncludeAll
+	// (the Debian default), IncludeConf or IncludeMulti. Empty is IncludeAll.
+	Include string
+}
+
+// How the lab's nginx.conf includes sites-enabled.
+const (
+	IncludeAll   = "all"   // include sites-enabled/*;
+	IncludeConf  = "conf"  // include sites-enabled/*.conf;
+	IncludeMulti = "multi" // *.conf and *.service
+)
+
+// IncludeChoices are the values of Options.Include with a description.
+var IncludeChoices = []struct{ ID, Title string }{
+	{IncludeAll, "sites-enabled/*  (Debian/Ubuntu default: files without extension)"},
+	{IncludeConf, "sites-enabled/*.conf  (files must end in .conf)"},
+	{IncludeMulti, "sites-enabled/*.conf and sites-enabled/*.service"},
+}
+
+func sitesPatterns(include string) ([]string, error) {
+	switch include {
+	case "", IncludeAll:
+		return []string{"*"}, nil
+	case IncludeConf:
+		return []string{"*.conf"}, nil
+	case IncludeMulti:
+		return []string{"*.conf", "*.service"}, nil
+	}
+	return nil, fmt.Errorf("unknown include style %q", include)
 }
 
 // Lab creates, runs and removes the lab. The zero value is not usable; see
@@ -259,7 +289,11 @@ func (l *Lab) Setup(ctx context.Context, o Options) (*State, error) {
 		}
 	}
 
-	st := &State{Dir: o.Dir, HTTPPort: o.HTTPPort, HTTPSPort: o.HTTPSPort,
+	patterns, err := sitesPatterns(o.Include)
+	if err != nil {
+		return nil, err
+	}
+	st := &State{Include: o.Include, Dir: o.Dir, HTTPPort: o.HTTPPort, HTTPSPort: o.HTTPSPort,
 		BackendA: "127.0.0.1:19001", BackendB: "127.0.0.1:19002", Created: time.Now()}
 	for _, d := range []string{"sites-available", "sites-enabled", "conf.d", "snippets", "streams", "modules", "certs",
 		"accesslists", "backups", "logs", "run", "cache", "www/error_pages", "letsencrypt/live", "letsencrypt/renewal", "letsencrypt/archive"} {
@@ -270,7 +304,7 @@ func (l *Lab) Setup(ctx context.Context, o Options) (*State, error) {
 	data := map[string]any{
 		"Dir": o.Dir, "User": "", "Nginx": l.Nginx, "Unit": Unit, "Instance": Instance,
 		"HTTPPort": o.HTTPPort, "HTTPSPort": o.HTTPSPort, "BackendA": st.BackendA, "BackendB": st.BackendB,
-		"Group": l.WorkerGroup(ctx),
+		"Group": l.WorkerGroup(ctx), "SitesPatterns": patterns,
 	}
 	instance, err := render("gonix.yaml.tmpl", data)
 	if err != nil {
@@ -376,12 +410,16 @@ func writeFile(path, content string, mode os.FileMode) error {
 func (l *Lab) Guide(ctx context.Context, st *State) string {
 	type hostView struct{ Domain, Title, File, Adopt string }
 	data := map[string]any{
+		"Include": IncludeAll, "Patterns": "*",
 		"Dir": DefaultDir, "HTTPPort": DefaultHTTPPort, "HTTPSPort": DefaultHTTPSPort, "Unit": Unit,
 		"Instance": Instance, "InstanceFile": l.InstanceFile, "SystemConfig": "/etc/nginx",
 		"BackendA": "127.0.0.1:19001", "BackendB": "127.0.0.1:19002", "Active": false, "Hosts": []hostView{},
 	}
 	if st != nil {
 		data["Dir"], data["HTTPPort"], data["HTTPSPort"] = st.Dir, st.HTTPPort, st.HTTPSPort
+		if pats, err := sitesPatterns(st.Include); err == nil {
+			data["Include"], data["Patterns"] = st.Include, strings.Join(pats, " ")
+		}
 		data["BackendA"], data["BackendB"], data["Active"] = st.BackendA, st.BackendB, l.Active(ctx)
 		var hosts []hostView
 		for _, h := range st.Hosts {

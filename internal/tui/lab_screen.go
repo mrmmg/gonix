@@ -169,12 +169,13 @@ func (s *labScreen) setupWizard() *wizardScreen {
 		{Key: "dir", Label: "Lab directory (created; must be new or empty):", Kind: fieldText, Default: dir},
 		{Key: "http", Label: "HTTP port of the lab's Nginx:", Kind: fieldText, Default: strconv.Itoa(httpPort), Validate: validatePort},
 		{Key: "https", Label: "HTTPS port of the lab's Nginx:", Kind: fieldText, Default: strconv.Itoa(httpsPort), Validate: validatePort},
+		{Key: "include", Label: "How the lab's nginx.conf includes sites-enabled:", Kind: fieldChoice, Options: includeTitles()},
 		{Key: "samples", Label: "Add one test host of every kind?", Kind: fieldBool, BoolDefault: true},
 	}
 	return newWizard("Set Up Lab", fields, func(v map[string]string) (screen, tea.Cmd) {
 		httpP, _ := strconv.Atoi(v["http"])
 		httpsP, _ := strconv.Atoi(v["https"])
-		st, err := s.lab.Setup(backgroundCtx(), lab.Options{Dir: v["dir"], HTTPPort: httpP, HTTPSPort: httpsP, Samples: v["samples"] == "yes"})
+		st, err := s.lab.Setup(backgroundCtx(), lab.Options{Dir: v["dir"], HTTPPort: httpP, HTTPSPort: httpsP, Samples: v["samples"] == "yes", Include: includeID(v["include"])})
 		if err != nil {
 			return newResultScreen(s.deps, "Set Up Lab", false, err.Error(), newLabScreen(s.deps)), nil
 		}
@@ -228,4 +229,21 @@ func (s *labScreen) View(width, height int) string {
 	body += "\n" + s.menu.ViewFit(body, height)
 	help := [][2]string{{"↑↓", "Navigate"}, {"Enter", "Select"}, {"Esc", "Back"}}
 	return renderFrame(width, height, "GONIX", body, help)
+}
+
+func includeTitles() []string {
+	var out []string
+	for _, c := range lab.IncludeChoices {
+		out = append(out, c.Title)
+	}
+	return out
+}
+
+func includeID(title string) string {
+	for _, c := range lab.IncludeChoices {
+		if c.Title == title {
+			return c.ID
+		}
+	}
+	return lab.IncludeAll
 }

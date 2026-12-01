@@ -201,3 +201,31 @@ func TestEnabled(t *testing.T) {
 		}
 	}
 }
+
+func TestNginxConfIncludeStyles(t *testing.T) {
+	for include, want := range map[string][]string{
+		"":           {"sites-enabled/*;"},
+		IncludeConf:  {"sites-enabled/*.conf;"},
+		IncludeMulti: {"sites-enabled/*.conf;", "sites-enabled/*.service;"},
+	} {
+		pats, err := sitesPatterns(include)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := render("nginx.conf.tmpl", map[string]any{"Dir": "/lab", "User": "", "SitesPatterns": pats})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range want {
+			if !strings.Contains(out, w) {
+				t.Errorf("%q: missing %q in\n%s", include, w, out)
+			}
+		}
+		if include == IncludeConf && strings.Contains(out, "sites-enabled/*;") {
+			t.Error("conf style must not include the bare *")
+		}
+	}
+	if _, err := sitesPatterns("bogus"); err == nil {
+		t.Error("unknown style accepted")
+	}
+}

@@ -17,5 +17,7 @@ http {
     access_log {{ .Dir }}/logs/access.log;
 
     include {{ .Dir }}/conf.d/*.conf;
-    include {{ .Dir }}/sites-enabled/*;
+{{- range .SitesPatterns }}
+    include {{ $.Dir }}/sites-enabled/{{ . }};
+{{- end }}
 }
