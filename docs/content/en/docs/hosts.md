@@ -103,6 +103,32 @@ sudo gonix host add app.example.com --upstream http://127.0.0.1:3000 --ssl app.e
 Renewing becomes "replace two files".
 {{< /callout >}}
 
+## File names and extensions
+
+By default a host `example.com` is the file `sites-available/example.com`, linked as `sites-enabled/example.com`.
+Servers differ in what `nginx.conf` loads from `sites-enabled`: `include sites-enabled/*;` (Debian, Ubuntu),
+`*.conf`, `*.service`, several patterns at once, or something else. A file whose name matches none of them is
+silently ignored by Nginx.
+
+GoNix reads the `include` lines of `nginx.conf` (following nested includes) and names new files to match:
+
+- one extension (`*.conf`): new hosts get `.conf`;
+- several (`*.conf` and `*.service`): the Add New Host wizard asks which one; on the command line use
+  `--ext .service` (default: the first). An extension nginx would not load is refused;
+- `*` or nothing found: no extension, as before.
+
+`nginx.host_file_suffix` in `gonix.yaml` overrides the detection. An existing host always keeps its file name.
+
+Files already named wrongly are reported on the main menu, in **Config Check** and by `gonix check`, with the
+reason. To rename them in one go (file and symlink, backed up, `nginx -t` first, rolled back on failure):
+
+```bash
+sudo gonix host fix-names --dry-run
+sudo gonix host fix-names
+```
+
+Hand-written and adopted files keep their names unless you add `--include-unmanaged`.
+
 ## Enable, disable, delete
 
 ```bash

@@ -31,6 +31,15 @@ Start with `sudo gonix check`. It catches many of these on its own.
 a missing module (`ngx_http_sub_module` for template error pages, `geoip2`, `stream`), or a missing
 certificate file.
 
+## A host exists but Nginx does not serve it
+
+**Cause:** the file name does not match what `nginx.conf` loads from `sites-enabled`. For example `nginx.conf`
+has `include /etc/nginx/sites-enabled/*.conf;` and the file is `example.com`, without the extension.
+`sudo gonix check` says so, naming the patterns Nginx loads.
+
+**Fix:** `sudo gonix host fix-names` renames the files and their links. New hosts are named correctly
+automatically. See [Hosts]({{< relref "hosts#file-names-and-extensions" >}}).
+
 ## Config Check says nginx.conf does not include conf.d
 
 **Cause:** GoNix writes http-level files into `nginx.http_snippets_dir` (default `/etc/nginx/conf.d`) and

@@ -13,6 +13,7 @@ weight: 1
 | `host list` | فهرست هاست‌ها |
 | `host show <domain> [--raw]` | نمایش تنظیمات، یا پیکربندی خام |
 | ✎ `host add <domain> (--upstream URL \| --group NAME \| --root DIR \| --redirect URL) [flags]` | ساخت و فعال‌کردن هاست |
+| ✎ `host fix-names [--include-unmanaged]` | تغییر نام فایل‌هایی که پسوندشان را nginx لود نمی‌کند |
 | ✎ `host set <domain> [flags]` | تغییر تنظیمات هاست |
 | ✎ `host enable <domain>` / `host disable <domain>` | فعال‌کردن، یا غیرفعال‌کردن با نگه‌داشتن فایل |
 | ✎ `host delete <domain> --yes` | حذف هاست (یک پشتیبان می‌ماند) |

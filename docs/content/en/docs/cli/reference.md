@@ -13,6 +13,7 @@ Commands marked **✎** change the configuration and accept `--dry-run`.
 | `host list` | List hosts |
 | `host show <domain> [--raw]` | Show settings, or the raw configuration |
 | ✎ `host add <domain> (--upstream URL \| --group NAME \| --root DIR \| --redirect URL) [flags]` | Create and enable a host |
+| ✎ `host fix-names [--include-unmanaged]` | Rename host files whose extension nginx does not load (see [Hosts]({{< relref "../hosts#file-names-and-extensions" >}})) |
 | ✎ `host set <domain> [flags]` | Change a host's settings |
 | ✎ `host enable <domain>` / `host disable <domain>` | Enable, or disable while keeping the file |
 | ✎ `host delete <domain> --yes` | Delete a host (a backup is kept) |
@@ -35,6 +36,7 @@ Common `host add` / `host set` flags:
 | `--connect-timeout`, `--read-timeout`, `--send-timeout`, `--max-body` | Proxy tuning |
 | `--code`, `--no-preserve-path` | Redirect status and path handling |
 | `--no-forward-headers` | Do not send `Host`/`X-Forwarded-*` |
+| `--ext .conf` (add) | File extension of the new host; only needed when `nginx.conf` loads several kinds |
 | `--disabled` | Create the host without enabling it |
 
 ## Access control

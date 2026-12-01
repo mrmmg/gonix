@@ -27,7 +27,8 @@ The main menu then has a **Lab** item. Without `GONIX_LAB`, it does not exist.
 
 ## The Lab menu
 
-- **Set Up Lab:** asks for the directory and the two ports, and whether to add one test host of every kind.
+- **Set Up Lab:** asks for the directory, the two ports, how the lab's `nginx.conf` includes `sites-enabled`
+  (see [File extensions](#file-extensions-of-host-files)), and whether to add one test host of every kind.
   The directory must be new or empty.
 - **Enter Lab:** switches the whole TUI to the lab. The title bar says `lab`, the main menu shows a red
   **LAB** line, and every screen works on the lab's Nginx. **Exit Lab** (or Esc) comes back.
@@ -57,6 +58,34 @@ Each kind is a pattern found on real servers, and each one exercises a different
 The certbot host has an imitation certbot directory (`<lab>/letsencrypt`, with a renewal file), so GoNix
 treats its certificate as certbot's, and a copy of the certificate in the lab's certificates directory to
 [switch to]({{< relref "migration#certificates-from-certbot" >}}). Certificates are self-signed.
+
+## File extensions of host files
+
+Servers differ in how `nginx.conf` loads `sites-enabled`: Debian and Ubuntu use `include sites-enabled/*;`, others
+`include sites-enabled/*.conf;`, some several patterns. A file whose name matches none of them is silently ignored.
+GoNix reads the include lines (following nested includes), names new host files to match, and warns about files
+nginx would not load: on the main menu, in **Config Check** and in `gonix check`.
+
+To try it, choose an include style in **Set Up Lab** (or **Reset Lab**):
+
+| Style | `nginx.conf` of the lab |
+|---|---|
+| `sites-enabled/*` | the Debian default: files without extension |
+| `sites-enabled/*.conf` | files must end in `.conf` |
+| `*.conf` and `*.service` | two patterns at once |
+
+Then, in the lab:
+
+```bash
+sudo gonix --instance lab host add demo.lab.test --upstream http://127.0.0.1:19001   # file gets the extension
+sudo gonix --instance lab check --no-upstreams        # files nginx ignores, and why
+sudo gonix --instance lab host fix-names --dry-run    # the renames
+sudo gonix --instance lab host fix-names              # renames files and links, runs nginx -t, rolls back on failure
+```
+
+To reproduce a misnamed file: create the lab with the `*.conf` style, then rename a file in
+`<lab>/sites-available` (and its link in `sites-enabled`) to drop `.conf`. Hand-written and adopted files are only
+renamed with `--include-unmanaged`. Set `nginx.host_file_suffix` to force a suffix (`-` means none).
 
 ## Using it from the shell
 

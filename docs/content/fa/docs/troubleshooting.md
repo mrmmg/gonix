@@ -29,6 +29,12 @@ weight: 180
 **راه‌حل:** خطای Nginx را در خروجی بخوانید (یا در audit log: `sudo gonix audit --lines 5`). دلیل‌های معمول: نبودن یک ماژول
 (`ngx_http_sub_module` برای صفحه‌های خطای template، یا `geoip2`، یا `stream`) و گم بودن فایل گواهی.
 
+## هاست وجود دارد ولی nginx آن را سرو نمی‌کند
+
+**علت:** نام فایل با چیزی که `nginx.conf` از `sites-enabled` لود می‌کند نمی‌خواند؛ مثلاً `include /etc/nginx/sites-enabled/*.conf;` است و فایل `example.com` پسوند ندارد. `sudo gonix check` همین را می‌گوید.
+
+**راه‌حل:** `sudo gonix host fix-names` فایل‌ها و لینک‌هایشان را تغییر نام می‌دهد. هاست‌های جدید خودکار درست نام‌گذاری می‌شوند.
+
 ## Config Check می‌گوید nginx.conf پوشه‌ی conf.d را include نکرده
 
 **علت:** گونیکس بعضی فایل‌ها را در `nginx.http_snippets_dir` (پیش‌فرض `/etc/nginx/conf.d`) می‌نویسد، و در `nginx.conf` داخل `http {}` خط
