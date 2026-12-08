@@ -31,8 +31,6 @@ func main() {
 		return
 	case len(os.Args) > 1 && (os.Args[1] == "--help" || os.Args[1] == "-h"):
 		os.Exit(cli.Run([]string{"help"}, os.Stdout, os.Stderr, app.Build, configPath()))
-	case cli.IsCommand(os.Args[1:]) || (len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-")):
-		os.Exit(cli.Run(os.Args[1:], os.Stdout, os.Stderr, app.Build, configPath()))
 	case len(os.Args) > 2 && os.Args[1] == "acme-hook":
 		// Hidden plumbing command: certbot's --manual-auth-hook/
 		// --manual-cleanup-hook invoke "gonix acme-hook auth|cleanup" as a
@@ -43,6 +41,8 @@ func main() {
 			os.Exit(1)
 		}
 		return
+	case cli.IsCommand(os.Args[1:]) || (len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-")):
+		os.Exit(cli.Run(os.Args[1:], os.Stdout, os.Stderr, app.Build, configPath()))
 	}
 
 	if err := run(); err != nil {
