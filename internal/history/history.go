@@ -19,6 +19,7 @@ import (
 
 	"github.com/mrmmg/gonix/internal/audit"
 	"github.com/mrmmg/gonix/internal/nginx"
+	"github.com/mrmmg/gonix/internal/webauth"
 )
 
 // ConfigTester is satisfied by *nginx.Validator.
@@ -224,7 +225,7 @@ func TrackedPaths(workTree string, dirs ...string) []string {
 	var out []string
 	for _, d := range dirs {
 		rel, err := filepath.Rel(workTree, d)
-		if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		if err != nil || rel == "." || strings.HasPrefix(rel, "..") || webauth.IsSecretPath(d) {
 			continue
 		}
 		if !contains(out, rel) {

@@ -22,6 +22,7 @@ import (
 
 	"github.com/mrmmg/gonix/internal/nginx"
 	"github.com/mrmmg/gonix/internal/snippet"
+	"github.com/mrmmg/gonix/internal/webauth"
 )
 
 // Archive sections, each mapped to a local directory by Dirs.
@@ -76,6 +77,9 @@ type Manifest struct {
 
 // selectFile decides which files of each section belong to GoNix.
 func selectFile(section, name string) bool {
+	if webauth.IsSecretPath(name) { // never ship panel accounts or the key
+		return false
+	}
 	switch section {
 	case SectionSnippets, SectionHTTP:
 		return strings.HasPrefix(name, "gonix-")

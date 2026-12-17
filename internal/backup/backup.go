@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"sort"
 	"time"
+
+	"github.com/mrmmg/gonix/internal/webauth"
 )
 
 // Backuper stores and restores point-in-time snapshots of individual
@@ -36,6 +38,9 @@ type Snapshot struct {
 // multiple generations can coexist. If sourcePath does not exist yet (e.g.
 // creating a brand new host), Save is a no-op and returns an empty Snapshot.
 func (b *Backuper) Save(fileName, sourcePath string) (Snapshot, error) {
+	if webauth.IsSecretPath(sourcePath) {
+		return Snapshot{}, fmt.Errorf("refusing to back up %s: it holds web panel secrets", sourcePath)
+	}
 	data, err := os.ReadFile(sourcePath)
 	if err != nil {
 		if os.IsNotExist(err) {

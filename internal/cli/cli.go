@@ -166,6 +166,9 @@ func Run(args []string, stdout, stderr io.Writer, build Builder, defaultConfig s
 	if e.cfgPath == "" {
 		e.cfgPath = defaultConfig
 	}
+	if strings.HasPrefix(cmd.path, "web user") && RequireRoot && os.Geteuid() != 0 {
+		return fail(fmt.Errorf("this command requires root privileges; run it with sudo"))
+	}
 	if needsServices(cmd) {
 		if RequireRoot && os.Geteuid() != 0 {
 			return fail(fmt.Errorf("this command requires root privileges; run it with sudo"))
@@ -201,7 +204,7 @@ func Run(args []string, stdout, stderr io.Writer, build Builder, defaultConfig s
 
 // needsServices is false for commands that work without a configuration.
 func needsServices(c command) bool {
-	return !strings.HasPrefix(c.path, "skill") && c.path != "instances" && c.path != "update" && c.path != "mcp" && c.path != "exporter dashboard"
+	return !strings.HasPrefix(c.path, "skill") && !strings.HasPrefix(c.path, "web user") && c.path != "instances" && c.path != "update" && c.path != "mcp" && c.path != "exporter dashboard"
 }
 
 // done reports a successful write: the plan in dry-run mode, else msg.

@@ -143,3 +143,41 @@ func TestReadRejectsUnsafeEntries(t *testing.T) {
 		t.Error("expected an error for a non-archive")
 	}
 }
+
+// Panel accounts and the key must never be in an export, even when a
+// directory GoNix reads from happens to hold them.
+func TestExportNeverContainsPanelSecrets(t *testing.T) {
+	src := newServer(t)
+	os.WriteFile(filepath.Join(src.dirs.AccessLists, "admins.htpasswd"), []byte("admin:$2y$hash\n"), 0o640)
+	os.WriteFile(filepath.Join(src.dirs.AccessLists, "users.yaml"), []byte("users: [{password_hash: SECRETHASH}]\n"), 0o600)
+	os.WriteFile(filepath.Join(src.dirs.AccessLists, "secret.key"), []byte("SECRETKEYSECRETKEYSECRETKEY123456"), 0o600)
+	os.WriteFile(filepath.Join(src.dirs.Snippets, "gonix-secret.key"), []byte("x"), 0o644)
+
+	var buf bytes.Buffer
+	if _, err := Export(&buf, src.dirs, src.mgr); err != nil {
+		t.Fatal(err)
+	}
+	gz, _ := gzip.NewReader(&buf)
+	tr := tar.NewReader(gz)
+	var names []string
+	for {
+		hd, err := tr.Next()
+		if err != nil {
+			break
+		}
+		body := new(bytes.Buffer)
+		body.ReadFrom(tr)
+		names = append(names, hd.Name)
+		if strings.Contains(body.String(), "SECRET") {
+			t.Fatalf("%s contains secret material", hd.Name)
+		}
+	}
+	for _, n := range names {
+		if b := filepath.Base(n); b == "users.yaml" || b == "secret.key" {
+			t.Fatalf("archive holds %s: %v", n, names)
+		}
+	}
+	if !strings.Contains(strings.Join(names, " "), "accesslists/admins.htpasswd") {
+		t.Fatalf("the normal files must still be exported: %v", names)
+	}
+}

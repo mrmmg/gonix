@@ -109,3 +109,19 @@ func TestPruneKeepsOnlyKeepCount(t *testing.T) {
 		t.Fatalf("expected pruning to keep 2 snapshots, got %d", len(snaps))
 	}
 }
+
+func TestBackupRefusesPanelSecrets(t *testing.T) {
+	src := t.TempDir()
+	users := filepath.Join(src, "users.yaml")
+	os.WriteFile(users, []byte("secret"), 0o600)
+	b := New(t.TempDir(), 0)
+	if _, err := b.Save("users.yaml", users); err == nil {
+		t.Fatal("a panel secret file must not be backed up")
+	}
+	if entries, _ := os.ReadDir(b.Directory); len(entries) != 0 {
+		t.Fatalf("something was copied: %v", entries)
+	}
+	if _, err := b.Save("example.com", filepath.Join(src, "missing")); err != nil {
+		t.Fatalf("normal behaviour changed: %v", err)
+	}
+}

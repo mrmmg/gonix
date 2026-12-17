@@ -115,3 +115,10 @@ func TestTrackedPaths(t *testing.T) {
 		t.Errorf("TrackedPaths = %v", got)
 	}
 }
+
+func TestPanelDirectoryIsNeverTracked(t *testing.T) {
+	got := TrackedPaths("/etc", "/etc/nginx/sites-available", "/etc/gonix/web", "/etc/gonix/web/users.yaml")
+	if !reflect.DeepEqual(got, []string{"nginx/sites-available"}) {
+		t.Fatalf("tracked = %v", got)
+	}
+}
