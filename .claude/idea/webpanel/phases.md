@@ -1,0 +1,238 @@
+# Implementation phases
+
+Status: **proposal**, not yet agreed. Nothing is built.
+
+Order rule: **security before screens.** No feature screen exists before login and sessions are solid.
+Each phase ends with something you can run and check. Finish a phase (with real command output as evidence)
+before starting the next, and tick the boxes here as you go.
+
+Related: `README.md` (decision log), `security.md`, `access-flow.md`, `users.md`, `frontend.md`, `design-system.md`, `prep-work.md`.
+
+| # | Phase | Output |
+|---|---|---|
+| 0 | Service-layer prep | `Result`, write lock, dry-run diff, log stream, `--json` gaps closed |
+| 1 | Auth core | `internal/webauth` and `gonix web user ...` |
+| 2 | Server and security skeleton | `internal/webpanel`, sessions, `gonix web open/close/...`, login API only |
+| 3 | Frontend scaffold | `web/` project, shell, login screens, embedded build |
+| 4 | nginx vhost and TUI screen | Generated HTTPS vhost, TUI Web panel screen |
+| 5 | Read-only features | OpenAPI, viewer screens, SSE logs |
+| 6 | Write features | Wizards and forms with dry-run diff |
+| 7 | Remaining screens | Export/import, updates, settings, lab, states |
+| 8 | Hardening and release | Security review, docs en/fa, CI and packaging |
+
+## Before phase 2: open decisions
+
+These are still open in the README decision log. They change phase 2, so settle them first.
+
+- [x] #23 Second login while a session is live: **reject** (decided: recommended option)
+- [x] #24 Single-use "open link" factor on `gonix web open`: **off by default** (decided: recommended option)
+- [x] #25 Absolute session lifetime (not idle timeout): **absolute** (decided: recommended option)
+
+---
+
+## Phase 0: Service-layer prep
+
+**Why:** if logic stays inside TUI screens, the panel would copy it. The panel must reuse `internal/*`.
+
+- [ ] Audit: list every TUI action and whether it has a CLI command with `--json`; write the gaps into this file
+- [ ] Close the `--json` gaps (CLI first, rule 3)
+- [ ] Move validation and rendering found in `internal/tui/*_screen.go` down into `internal/<feature>`
+- [ ] Review-step text ("Visitors are passed on to ...") produced by a function, not built in the TUI (`internal/tui/summary.go`)
+- [ ] Structured `Result` type (`ok`, `message`, `warnings`) used by the service functions instead of printed strings
+- [ ] One-writer lock inside the safety pipeline (backup, write, `nginx -t`, reload or rollback)
+- [ ] Dry-run returns a diff the panel can show before apply
+- [ ] Event or log stream function that can feed SSE later
+- [ ] Audit log entries accept an actor name (panel username) as well as the Linux user
+
+**Done when**
+- [ ] `make test` and `make lint` pass
+- [ ] TUI and CLI behave as before (manual check of the main wizards)
+- [ ] New tests cover `Result`, the lock (two writers, one waits or fails clearly) and the dry-run diff
+
+---
+
+## Phase 1: Auth core (`internal/webauth`)
+
+No HTTP in this package.
+
+- [ ] Users file at `/etc/gonix/web/users.yaml`: `0600` root, directory `0700`, atomic write (temp, fsync, rename)
+- [ ] Path overridable for tests; refuse to read a file with loose permissions
+- [ ] Password hashing: argon2id with per-user salt, PHC string
+- [ ] TOTP: RFC 6238, 30 s, 6 digits, accepts a +/-1 step window, `totp_last_step` replay guard
+- [ ] Recovery codes: about 10, single use, stored hashed
+- [ ] `secret.key` creation (32 random bytes, `0600`) and AES-256-GCM for TOTP secrets (`enc:v1:...`)
+- [ ] Roles `admin` and `viewer`; `enabled` flag; `must_change_password`
+- [ ] Username validation (`[a-z0-9._-]`, 3 to 32)
+- [ ] Last-admin protection: cannot remove, disable or demote the last enabled admin
+- [ ] Exclude `/etc/gonix/web/` from backups copied elsewhere, `history.git`, `gonix export` and support bundles
+- [ ] CLI: `gonix web user add|list|show|remove|enable|disable|role|reset-password|reset-2fa|recovery` with `--json`
+- [ ] Passwords are read from a prompt or stdin, never from an argument
+- [ ] `add` prints the TOTP QR in the terminal, the otpauth URI and the recovery codes once
+- [ ] Each change is audited (Linux user, what changed, never secrets)
+
+**Done when**
+- [ ] Unit tests pass, including failures: replayed TOTP code, wrong or missing key, tampered ciphertext, removing the last admin, bad username, loose file mode
+- [ ] A test proves a secret never appears in `list`, `show` or `--json` output
+- [ ] A test proves `users.yaml` and `secret.key` are absent from an export and from `history.git`
+- [ ] `make test`, `make lint` pass
+
+---
+
+## Phase 2: Server and security skeleton (`internal/webpanel`)
+
+Only login and logout endpoints. No feature endpoints yet.
+
+**Config**
+- [ ] `web:` section in `gonix.yaml` (`enabled`, `always_on`, `window`, `session`, `listen`, `hostname`, `allow`, `require_open_token`)
+- [ ] Validation fails (nothing applied) when `window` or `session` is over 60m, when `listen` is `0.0.0.0`, `::` or a public address, or when `enabled` is true with no enabled admin
+
+**Server**
+- [ ] Unix socket `/run/gonix/web.sock` (`0600`) as the default listener
+- [ ] Optional TCP only on loopback and private ranges, hard-checked at startup
+- [ ] Host header allowlist; client CIDR allowlist; `X-Forwarded-For` trusted only from the proxy peer
+- [ ] Request size limits and timeouts on every handler
+- [ ] Security headers (CSP, `nosniff`, `Referrer-Policy`, `Cache-Control: no-store` on API)
+
+**Auth and sessions**
+- [ ] `POST /api/v1/auth/login` (username, password, TOTP or recovery code) with generic errors
+- [ ] `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`
+- [ ] Session token: 256 bits, `__Host-` cookie, `HttpOnly`, `Secure`, `SameSite=Strict`; only the hash is stored
+- [ ] Sessions in memory only; absolute lifetime, default 15 min, hard cap 60 min in code
+- [ ] One session per user (behaviour from decision #23)
+- [ ] Session bound to client IP and User-Agent hash
+- [ ] CSRF: Origin check plus a required custom header on non-GET requests
+- [ ] Rate limit and lockout per IP and per username (memory)
+- [ ] `must_change_password` flow and own-password change endpoint
+- [ ] Role check in one middleware; viewer gets 403 on any non-GET
+- [ ] Audit entries for login, failed login, logout, lockout, expiry (panel username, role, IP)
+
+**Window and control**
+- [ ] States `disabled`, `enabled`, `open`; window timer closes the server and ends all sessions
+- [ ] Control socket `/run/gonix/web-ctl.sock` (`0600`)
+- [ ] `gonix web enable|disable|open [--for]|close|status|sessions [kill <user>]` with `--json`
+- [ ] `open` refuses over 60 minutes; re-running `open` resets the end time (still capped)
+- [ ] If decision #24 is yes: single-use open token, burned on first use
+- [ ] `gonix web serve --dev` refuses anything except loopback
+- [ ] Stub embed (`//go:build !web`) shows a "panel not built" page
+
+**Done when** (scripted `curl` tests with real output)
+- [ ] Login with a correct TOTP works; wrong password, wrong code and unknown user give the same error
+- [ ] A replayed TOTP code is refused
+- [ ] A second login for the same user is handled as decided (#23)
+- [ ] A session ends at its limit; a request after that returns 401
+- [ ] A session from another IP or User-Agent is refused
+- [ ] A write-method request without the custom header or with a wrong Origin is refused
+- [ ] Starting with `0.0.0.0`, `::` or a public IP fails; `session: 61m` fails
+- [ ] With the window closed, only the closed page is served
+- [ ] `go test -race ./internal/webpanel/...` passes
+- [ ] A negative control: remove one protection in a test build and confirm the matching test fails
+
+---
+
+## Phase 3: Frontend scaffold
+
+- [ ] `web/` Vite project with Vue 3, TypeScript, Tailwind v4, Pinia, vue-router, PrimeVue
+- [ ] `src/styles/theme.css` tokens from `design-system.md`; Inter bundled locally
+- [ ] `src/lib/icons.ts` with `unplugin-icons` and `@iconify-json/tabler`; lint rule against importing `~icons/...` elsewhere
+- [ ] Generic slot-based components wrapping PrimeVue: Button, Field, Select, Modal, Table, Badge, Callout, Card, Tabs
+- [ ] `AppShell` (sidebar with the 6 groups, top bar) and `AuthLayout`
+- [ ] API client with 401 handling (to login) and 403 handling
+- [ ] Session store and `SessionTimer` with the 60 s expiry banner
+- [ ] Screens: Login (two steps), Session active, Panel closed, Change password, Session expired
+- [ ] `//go:build web` embed of `dist`, SPA fallback, hashed assets cached, `index.html` and `/api` `no-store`
+- [ ] Pre-compressed assets served with `Content-Encoding`
+- [ ] `make build-web` (npm ci, build, copy `dist`, `go build -tags web`); `make build` and `make test` still need no Node
+- [ ] `web/dist` and the copied `internal/webpanel/dist` are git-ignored
+
+**Done when**
+- [ ] `vue-tsc` and the frontend lint pass
+- [ ] Logging in from a browser through the embedded binary works, with the timer and the expiry page
+- [ ] Gzipped bundle size is recorded here (target: well under 1 MB for the shell)
+- [ ] CSP is strict and the browser console shows no violation
+
+---
+
+## Phase 4: nginx vhost and TUI screen
+
+- [ ] Panel vhost generator (TLS, HSTS, allow/deny from `web.allow`, `proxy_pass http://unix:/run/gonix/web.sock`, SSE-safe settings) through the safety pipeline
+- [ ] "Protected" flag: the web panel cannot delete or disable this vhost; only the CLI can
+- [ ] `enable` creates the vhost and asks for hostname, listen address, allowlist and TLS source; `disable` removes it
+- [ ] TUI **Web panel** screen: status, open or close, sessions, and a Users tab (add wizard with QR, role, disable, reset password, reset 2FA, remove)
+- [ ] TUI calls the same `internal/webauth` functions as the CLI
+
+**Done when**
+- [ ] On a lab server: `enable`, `user add`, `open`, then a browser reaches the panel over HTTPS
+- [ ] A deliberately broken panel vhost change rolls back and the panel stays reachable
+- [ ] Access from a client outside `web.allow` is refused by nginx
+- [ ] The lab's `nginx -t` and rollback tests pass
+
+---
+
+## Phase 5: Read-only features
+
+- [ ] `api/openapi.yaml` and `scripts/gen-api-types.sh` producing `web/src/api/schema.d.ts`
+- [ ] Go test: router and spec list the same paths
+- [ ] Contract test: responses match their schema
+- [ ] Read endpoints for hosts, certificates, access lists, IP lists, rate limits, upstreams, streams, error pages, config check, history, monitoring, nginx status, settings
+- [ ] SSE `/api/v1/logs/stream` (works with `proxy_buffering off`; origin and session checked)
+- [ ] Screens: Dashboard, Hosts list and detail (read-only tabs, Config view), Certificates, Logs (live), Config Check, History and diff, Monitoring, Nginx Status
+- [ ] Viewer mode: write controls hidden or disabled with the tooltip "Viewers cannot change settings"
+
+**Done when**
+- [ ] A `viewer` account browses every read screen
+- [ ] A test proves no write endpoint is reachable for a viewer (every non-GET route returns 403)
+- [ ] Contract and path tests pass
+
+---
+
+## Phase 6: Write features
+
+Rule: every write endpoint uses the safety pipeline, supports dry-run with a diff, is audited with the panel username, and is refused for a viewer. Do one group at a time, each with its own review.
+
+- [ ] 6a Hosts: add-host wizard (5 steps with Review diff), edit tabs (Proxy, Locations, SSL, Access, Presets), enable/disable, redirect, domain names, maintenance, delete
+- [ ] 6b Certificates: issue, renew, wildcard (DNS), delete
+- [ ] 6c Access Lists and IP Lists
+- [ ] 6d Country Blocking and Real Client IP
+- [ ] 6e Rate Limits and Upstream Groups
+- [ ] 6f Stream Proxies and Error Pages
+- [ ] Concurrency: a second writer gets a clear "busy" error (from the Phase 0 lock)
+- [ ] Destructive actions use a confirm modal and the red outline button
+
+**Done when (per group)**
+- [ ] Dry-run diff matches what apply writes
+- [ ] A failing `nginx -t` rolls back and the screen shows the error
+- [ ] The audit log shows the panel username, role and IP
+- [ ] A viewer gets 403
+
+---
+
+## Phase 7: Remaining screens
+
+- [ ] Export and Import (secrets from `/etc/gonix/web/` still excluded)
+- [ ] Updates
+- [ ] Settings: Web panel status, read-only accounts list, own password change, "Accounts are managed from the terminal" note
+- [ ] Lab
+- [ ] Empty, loading and error states for every list
+- [ ] The new screens are drawn in `webpanel.figcraft` and the screen count in `web-design.md` is updated
+
+**Done when**
+- [ ] Every screen in the 48-screen list plus the new auth screens exists
+- [ ] No screen offers account creation or role change from the web
+
+---
+
+## Phase 8: Hardening and release
+
+- [ ] Review every endpoint: auth required, role checked, input validated, size limited
+- [ ] `/security-review` run on the branch; findings fixed or recorded
+- [ ] Header and CSP check against the real nginx vhost
+- [ ] Confirm secrets never appear in responses, logs, audit entries, exports or backups
+- [ ] Load and abuse tests: login brute force, huge bodies, slow clients
+- [ ] Docs in English and Persian under `docs/content/{en,fa}/docs/` (enable, open, users, security model)
+- [ ] CI builds the frontend and releases with `-tags web`
+- [ ] Install script and packages updated (no extra files needed, since the panel is embedded)
+- [ ] `CHANGELOG.md` left to git-cliff (do not edit by hand)
+
+**Done when**
+- [ ] Review has no open high or medium findings
+- [ ] A release binary on a clean server goes from `enable` to a working panel using only the docs

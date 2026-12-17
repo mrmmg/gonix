@@ -14,6 +14,7 @@ Decided now because the TUI and CLI are mature. Nothing here is built yet.
 | `frontend.md` | Stack, embedding in the binary, repo layout, dev workflow, icons, API contract |
 | `design-system.md` | Frontend design system: tokens, PrimeVue theming, components, new screens |
 | `prep-work.md` | Checklist of TUI/CLI work to finish before building |
+| `phases.md` | Implementation phases 0 to 8, each with a checklist and exit criteria |
 
 The visual design of the 48 screens lives in `../../references/web-design.md` and is not repeated here.
 
