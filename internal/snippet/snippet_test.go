@@ -2,10 +2,15 @@ package snippet
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/mrmmg/gonix/internal/audit"
+	"github.com/mrmmg/gonix/internal/lock"
 	"github.com/mrmmg/gonix/internal/nginx"
 )
 
@@ -109,5 +114,64 @@ func TestDryRunRecordsWithoutWriting(t *testing.T) {
 	}
 	if rl.n != 0 {
 		t.Error("dry run reloaded nginx")
+	}
+}
+
+func TestDryRunReturnsDiffMatchingApply(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "a.conf")
+	_ = os.WriteFile(path, []byte("one\ntwo\n"), 0o644)
+
+	plan := &Plan{}
+	dry := &Writer{Tester: fakeTester{ok: true}, DryRun: plan}
+	if err := dry.Write(context.Background(), "t", "a", path, "one\nthree\n"); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); string(data) != "one\ntwo\n" {
+		t.Fatalf("dry run changed the file: %q", data)
+	}
+	ch := plan.Planned()
+	if len(ch) != 1 || ch[0].Action != "modify" || !strings.Contains(ch[0].Diff, "-two") || !strings.Contains(ch[0].Diff, "+three") {
+		t.Fatalf("planned = %+v", ch)
+	}
+
+	w := &Writer{Tester: fakeTester{ok: true}}
+	if err := w.Write(context.Background(), "t", "a", path, "one\nthree\n"); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); string(data) != plan.Changes[0].New {
+		t.Fatalf("apply wrote %q, plan said %q", data, plan.Changes[0].New)
+	}
+}
+
+func TestSecondWriterGetsBusy(t *testing.T) {
+	dir := t.TempDir()
+	lk := filepath.Join(dir, "w.lock")
+	held, err := lock.New(lk, 0).Acquire(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held()
+	w := &Writer{Tester: fakeTester{ok: true}, Lock: lock.New(lk, 50*time.Millisecond)}
+	path := filepath.Join(dir, "a.conf")
+	if err := w.Write(context.Background(), "t", "a", path, "x\n"); !errors.Is(err, lock.ErrBusy) {
+		t.Fatalf("want ErrBusy, got %v", err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("a refused write must not touch the file")
+	}
+}
+
+func TestAuditNamesPanelUser(t *testing.T) {
+	dir := t.TempDir()
+	al, _ := audit.NewLogger(filepath.Join(dir, "audit.log"))
+	w := &Writer{Tester: fakeTester{ok: true}, Audit: al}
+	ctx := audit.WithWho(context.Background(), audit.Who{Panel: "bob", Role: "admin", IP: "10.1.1.1"})
+	if err := w.Write(ctx, "snippet_written", "a", filepath.Join(dir, "a.conf"), "x\n"); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(al.Path())
+	if !strings.Contains(string(data), "panel=bob | role=admin | ip=10.1.1.1") {
+		t.Fatalf("audit log = %s", data)
 	}
 }

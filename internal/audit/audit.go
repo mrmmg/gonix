@@ -3,6 +3,7 @@
 package audit
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -29,6 +30,45 @@ type Entry struct {
 	// Actor says what made the change when it was not the TUI, e.g. "cli"
 	// or an AI agent's name (from GONIX_ACTOR).
 	Actor string
+	// Panel, Role and IP identify a web panel user. They are empty for
+	// changes made from the terminal.
+	Panel string
+	Role  string
+	IP    string
+}
+
+// Who is a web panel user making a change.
+type Who struct {
+	Panel string
+	Role  string
+	IP    string
+}
+
+type whoKey struct{}
+
+// WithWho returns ctx carrying w, so that every audit entry written while
+// handling the request names the panel user.
+func WithWho(ctx context.Context, w Who) context.Context {
+	return context.WithValue(ctx, whoKey{}, w)
+}
+
+// WhoFrom returns the panel user stored in ctx, if any.
+func WhoFrom(ctx context.Context) (Who, bool) {
+	w, ok := ctx.Value(whoKey{}).(Who)
+	return w, ok
+}
+
+// NewEntry builds the entry for an action, naming the Linux user and, when
+// ctx carries one, the panel user. err may be nil.
+func NewEntry(ctx context.Context, action, target string, result Result, err error) Entry {
+	e := Entry{Timestamp: time.Now(), User: CurrentUser(), Action: action, Target: target, Result: result}
+	if w, ok := WhoFrom(ctx); ok {
+		e.Panel, e.Role, e.IP = w.Panel, w.Role, w.IP
+	}
+	if err != nil {
+		e.Error = err.Error()
+	}
+	return e
 }
 
 // String renders the entry in the pipe-delimited format documented in the
@@ -41,10 +81,18 @@ func (e Entry) String() string {
 	if e.Actor != "" {
 		s += fmt.Sprintf(" | actor=%s", e.Actor)
 	}
+	if e.Panel != "" {
+		s += fmt.Sprintf(" | panel=%s | role=%s | ip=%s", clean(e.Panel), clean(e.Role), clean(e.IP))
+	}
 	if e.Error != "" {
 		s += fmt.Sprintf(" | error=%s", e.Error)
 	}
 	return s
+}
+
+// clean keeps a value from breaking the one-line, pipe-delimited format.
+func clean(v string) string {
+	return strings.NewReplacer("\n", " ", "\r", " ", " | ", " ").Replace(v)
 }
 
 // Logger appends entries to a log file on disk. It is intentionally simple;
@@ -138,6 +186,12 @@ func ParseLine(line string) (Entry, bool) {
 			e.Result = Result(val)
 		case "actor":
 			e.Actor = val
+		case "panel":
+			e.Panel = val
+		case "role":
+			e.Role = val
+		case "ip":
+			e.IP = val
 		case "error":
 			e.Error = strings.Join(append([]string{val}, parts[i+1:]...), " | ")
 			i = len(parts)

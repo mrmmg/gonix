@@ -2,14 +2,10 @@ package tui
 
 import (
 	"fmt"
-	"os"
 	"strings"
 	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
-
-	"github.com/mrmmg/gonix/internal/acme"
-	"github.com/mrmmg/gonix/internal/audit"
 )
 
 // newWildcardCertWizard drives the "Get Wildcard Certificate (Certbot)"
@@ -117,66 +113,15 @@ func validateCloudflareToken(v string) error {
 // only Nginx picking the new bytes back up does.
 func newCertRunScreen(deps Deps, domain, token, email string, forceRenewal bool) *liveRunScreen {
 	title := "Get Wildcard Certificate — " + domain
-	action := "wildcard_certificate_issued"
 	if forceRenewal {
 		title = "Renew Wildcard Certificate — " + domain
-		action = "wildcard_certificate_renewed"
 	}
 
 	run := func(emit func(string)) error {
-		self, err := os.Executable()
-		if err != nil {
-			return fmt.Errorf("resolving gonix binary path: %w", err)
-		}
-
-		cfg := acme.RunConfig{
-			Domain: domain, CloudflareToken: token, Email: email,
-			SelfPath: self, ForceRenewal: forceRenewal,
-		}
-		runErr := acme.Wildcard(backgroundCtx(), cfg, deps.Config.Certificates.Directory, emit)
-
-		entry := audit.Entry{User: audit.CurrentUser(), Action: action, Target: domain, Result: audit.ResultSuccess}
-		if runErr != nil {
-			entry.Result = audit.ResultFailure
-			entry.Error = runErr.Error()
-		} else if forceRenewal {
-			reloadAfterRenewal(deps, emit)
-		}
-		if deps.Audit != nil {
-			_ = deps.Audit.Log(entry)
-		}
-		return runErr
+		return deps.CertOps.Wildcard(backgroundCtx(), domain, token, email, forceRenewal, emit)
 	}
 
 	return newLiveRunScreen(title, run, func(err error) (screen, tea.Cmd) {
 		return newCertificatesScreen(deps), nil
 	})
-}
-
-// reloadAfterRenewal re-tests and reloads Nginx so a renewed certificate's
-// new bytes take effect. The certificate's file path is unchanged by
-// renewal, so no host configuration needs to be touched — Nginx just needs
-// to reread the file.
-func reloadAfterRenewal(deps Deps, emit func(string)) {
-	if deps.HostService == nil || deps.HostService.Tester == nil {
-		return
-	}
-	result, err := deps.HostService.Tester.Test(backgroundCtx())
-	if err != nil {
-		emit("Warning: could not test Nginx configuration after renewal: " + err.Error())
-		return
-	}
-	if !result.OK {
-		emit("Warning: Nginx configuration test failed after renewal; reload skipped:\n" + result.Output)
-		return
-	}
-	emit("Nginx configuration test passed.")
-	if deps.HostService.Reloader == nil {
-		return
-	}
-	if err := deps.HostService.Reloader.Reload(backgroundCtx()); err != nil {
-		emit("Warning: reloading Nginx failed: " + err.Error())
-		return
-	}
-	emit("Nginx reloaded.")
 }

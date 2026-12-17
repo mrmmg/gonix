@@ -43,6 +43,9 @@ weight: 1
 | دستور | توضیح |
 |---|---|
 | `accesslist list` | فهرست لیست‌های Basic Auth |
+| ✎ `accesslist create <name>` / `accesslist delete <name> --yes` | ساخت یا حذف لیست |
+| ✎ `accesslist user add\|passwd <list> <user>` | افزودن کاربر یا تغییر رمز؛ رمز از ورودی استاندارد خوانده می‌شود، نه از آرگومان |
+| ✎ `accesslist user remove <list> <user>` | حذف کاربر |
 | ✎ `iplist create <name> --mode allow\|block --entries "IP/CIDR ..."` | ساخت لیست IP |
 | ✎ `iplist add <name> <ip/cidr>` / `iplist remove <name> <ip/cidr>` | ویرایش لیست |
 | ✎ `iplist delete <name> --yes` | حذف لیستِ بی‌استفاده |
@@ -69,6 +72,8 @@ weight: 1
 | ✎ `stream create <name> --port N --backend host:port [--udp] [--ip-list NAME]` | ساخت پروکسی stream |
 | ✎ `stream enable\|disable\|delete <name>` / `stream list` | مدیریت / فهرست |
 | `errorpages list` | فهرست snippetهای صفحه‌ی خطا |
+| ✎ `errorpages create\|update <name> --dir DIR --codes "404 502" [--template FILE --placeholder TEXT]` | ساخت یا تغییر snippet |
+| ✎ `errorpages delete <name> --yes` | حذف snippet بی‌استفاده |
 
 ## مشاهده
 
@@ -78,6 +83,8 @@ weight: 1
 | `audit [--lines N]` | آخرین تغییرهای ثبت‌شده در audit log |
 | `check [--no-upstreams]` | Config Check |
 | `cert list [--letsencrypt DIR\|none]` | گواهی‌ها و انقضایشان، به‌همراه گواهی‌های certbot |
+| ✎ `cert renew <name> [--force]` | تمدید گواهی certbot (مگر موعدش رسیده باشد یا `--force`، رد می‌شود) |
+| ✎ `cert wildcard <domain> [--email ADDR] [--renew]` | صدور یا تمدید گواهی wildcard (DNS کلودفلر)؛ توکن API از ورودی استاندارد خوانده می‌شود |
 | `nginx status\|test\|reload` | کنترل سرویس |
 
 ## تاریخچه و جابه‌جایی

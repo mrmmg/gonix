@@ -90,7 +90,7 @@ func testDeps(t *testing.T) Deps {
 		Exporter:    ex,
 		Manager:     manager,
 		HostService: svc,
-		AccessLists: accessLists,
+		AccessLists: &accesslist.Service{Store: accessLists},
 		ErrorPages: &errorpages.Service{
 			Store:   errorPagesStore,
 			Manager: manager,

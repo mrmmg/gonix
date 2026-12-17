@@ -16,7 +16,6 @@ import (
 
 	"github.com/mrmmg/gonix/internal/app"
 	"github.com/mrmmg/gonix/internal/config"
-	"github.com/mrmmg/gonix/internal/diff"
 	"github.com/mrmmg/gonix/internal/snippet"
 )
 
@@ -233,34 +232,8 @@ func (e *env) confirm(what string) error {
 	return fmt.Errorf("%s needs confirmation: add --yes (or preview it with --dry-run)", what)
 }
 
-type changeJSON struct {
-	Path    string `json:"path,omitempty"`
-	Action  string `json:"action"` // create, modify, remove, note
-	Note    string `json:"note,omitempty"`
-	Diff    string `json:"diff,omitempty"`
-	Content string `json:"content,omitempty"`
-}
-
 func (e *env) printPlan() error {
-	var changes []changeJSON
-	for _, c := range e.plan.Changes {
-		j := changeJSON{Path: c.Path, Note: c.Note}
-		switch {
-		case c.Note != "":
-			j.Action = "note"
-		case c.Removed:
-			j.Action = "remove"
-			j.Diff = diff.Unified(c.Old, "", c.Path, "/dev/null")
-		case !c.Existed:
-			j.Action = "create"
-			j.Content = c.New
-			j.Diff = diff.Unified("", c.New, "/dev/null", c.Path)
-		default:
-			j.Action = "modify"
-			j.Diff = diff.Unified(c.Old, c.New, c.Path, c.Path)
-		}
-		changes = append(changes, j)
-	}
+	changes := e.plan.Planned()
 	if e.JSON {
 		return writeJSON(e.out, map[string]any{"ok": true, "dry_run": true, "changes": changes})
 	}

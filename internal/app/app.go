@@ -7,10 +7,12 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"time"
 
 	"github.com/mrmmg/gonix/internal/accesslist"
 	"github.com/mrmmg/gonix/internal/audit"
 	"github.com/mrmmg/gonix/internal/backup"
+	"github.com/mrmmg/gonix/internal/certops"
 	"github.com/mrmmg/gonix/internal/config"
 	"github.com/mrmmg/gonix/internal/errorpages"
 	"github.com/mrmmg/gonix/internal/exporter"
@@ -18,6 +20,7 @@ import (
 	"github.com/mrmmg/gonix/internal/history"
 	"github.com/mrmmg/gonix/internal/hosts"
 	"github.com/mrmmg/gonix/internal/iplist"
+	"github.com/mrmmg/gonix/internal/lock"
 	"github.com/mrmmg/gonix/internal/maintenance"
 	"github.com/mrmmg/gonix/internal/nginx"
 	"github.com/mrmmg/gonix/internal/presets"
@@ -38,7 +41,7 @@ type Services struct {
 	Manager     *nginx.Manager
 	HostService *hosts.Service
 	Certs       string // certificate directory, screens call certificates.Scan themselves
-	AccessLists *accesslist.Store
+	AccessLists *accesslist.Service
 	ErrorPages  *errorpages.Service
 	IPLists     *iplist.Service
 	RealIP      *realip.Service
@@ -51,6 +54,7 @@ type Services struct {
 	RateLimits  *ratelimit.Service
 	SystemSvc   *system.Service
 	Audit       *audit.Logger
+	CertOps     *certops.Service
 	Backups     *backup.Backuper
 	// Snippets is the shared write -> nginx -t -> reload workflow of every
 	// standalone file.
@@ -107,7 +111,11 @@ func Build(cfgPath string) (*Services, error) {
 		return nil, fmt.Errorf("initializing error pages store: %w", err)
 	}
 
+	// One writer at a time, across the TUI, the CLI and the web panel.
+	writeLock := lock.New(filepath.Join(filepath.Dir(cfg.Backup.Directory), "write.lock"), 15*time.Second)
+
 	hostService := &hosts.Service{
+		Lock:     writeLock,
 		Manager:  manager,
 		Tester:   validator,
 		Reloader: systemSvc,
@@ -116,6 +124,7 @@ func Build(cfgPath string) (*Services, error) {
 	}
 
 	errorPagesService := &errorpages.Service{
+		Lock:     writeLock,
 		Store:    errorPagesStore,
 		Manager:  manager,
 		Tester:   validator,
@@ -125,7 +134,7 @@ func Build(cfgPath string) (*Services, error) {
 
 	// Standalone snippets (IP lists, real client IP, ...) share one safe
 	// write -> nginx -t -> reload (or restore) workflow.
-	snippetWriter := &snippet.Writer{Tester: validator, Reloader: systemSvc, Audit: auditLogger}
+	snippetWriter := &snippet.Writer{Lock: writeLock, Tester: validator, Reloader: systemSvc, Audit: auditLogger}
 
 	ipListStore, err := iplist.NewStore(cfg.ErrorPages.SnippetsDirectory)
 	if err != nil {
@@ -163,7 +172,7 @@ func Build(cfgPath string) (*Services, error) {
 		Exporter:    exporter.New(cfg, cfgPath, snippetWriter),
 		Manager:     manager,
 		HostService: hostService,
-		AccessLists: accessLists,
+		AccessLists: &accesslist.Service{Store: accessLists, Lock: writeLock, Audit: auditLogger},
 		ErrorPages:  errorPagesService,
 		IPLists:     &iplist.Service{Store: ipListStore, Manager: manager, Writer: snippetWriter, OtherUsers: streamService.UsingIPList},
 		RealIP:      &realip.Service{Dir: cfg.Nginx.HTTPSnippetsDir, Writer: snippetWriter},
@@ -182,8 +191,12 @@ func Build(cfgPath string) (*Services, error) {
 		History:     hist,
 		SystemSvc:   systemSvc,
 		Audit:       auditLogger,
-		Backups:     backups,
-		Snippets:    snippetWriter,
+		CertOps: &certops.Service{
+			CertDir: cfg.Certificates.Directory, LetsEncryptDir: cfg.Certificates.LetsEncryptDir,
+			Tester: validator, Reloader: systemSvc, Audit: auditLogger, Lock: writeLock,
+		},
+		Backups:  backups,
+		Snippets: snippetWriter,
 	}, nil
 }
 

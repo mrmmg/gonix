@@ -44,6 +44,9 @@ Common `host add` / `host set` flags:
 | Command | Description |
 |---|---|
 | `accesslist list` | List Basic Auth access lists |
+| ✎ `accesslist create <name>` / `accesslist delete <name> --yes` | Create or delete a list |
+| ✎ `accesslist user add\|passwd <list> <user>` | Add a user or change a password; the password is read from standard input, never from an argument |
+| ✎ `accesslist user remove <list> <user>` | Remove a user |
 | ✎ `iplist create <name> --mode allow\|block --entries "IP/CIDR ..."` | Create an IP list |
 | ✎ `iplist add <name> <ip/cidr>` / `iplist remove <name> <ip/cidr>` | Edit a list |
 | ✎ `iplist delete <name> --yes` | Delete an unused list |
@@ -70,6 +73,8 @@ Common `host add` / `host set` flags:
 | ✎ `stream create <name> --port N --backend host:port [--udp] [--ip-list NAME]` | Create a stream proxy |
 | ✎ `stream enable\|disable\|delete <name>` / `stream list` | Manage / list |
 | `errorpages list` | List error pages snippets |
+| ✎ `errorpages create\|update <name> --dir DIR --codes "404 502" [--template FILE --placeholder TEXT]` | Create or change a snippet |
+| ✎ `errorpages delete <name> --yes` | Delete an unused snippet |
 
 ## Observe
 
@@ -79,6 +84,8 @@ Common `host add` / `host set` flags:
 | `audit [--lines N]` | Latest audited changes |
 | `check [--no-upstreams]` | Config Check |
 | `cert list [--letsencrypt DIR\|none]` | Certificates and their expiry, certbot's included |
+| ✎ `cert renew <name> [--force]` | Renew a certbot certificate (skipped unless due, or `--force`) |
+| ✎ `cert wildcard <domain> [--email ADDR] [--renew]` | Issue or renew a wildcard certificate (Cloudflare DNS); the API token is read from standard input |
 | `nginx status\|test\|reload` | Service control |
 | `exporter enable\|disable\|start\|stop\|restart\|uninstall` | Run the Prometheus exporter as a systemd service |
 | `exporter status` | Service state and settings |

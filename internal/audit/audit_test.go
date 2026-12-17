@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -80,5 +81,31 @@ func TestActorHookAndParse(t *testing.T) {
 	}
 	if _, ok := ParseLine("garbage"); ok {
 		t.Error("garbage parsed")
+	}
+}
+
+func TestPanelActorRoundTrip(t *testing.T) {
+	ctx := WithWho(context.Background(), Who{Panel: "alice", Role: "admin", IP: "10.0.0.5"})
+	e := NewEntry(ctx, "host_created", "a.com", ResultSuccess, nil)
+	if e.Panel != "alice" || e.Role != "admin" || e.IP != "10.0.0.5" || e.User == "" {
+		t.Fatalf("entry = %+v", e)
+	}
+	got, ok := ParseLine(e.String())
+	if !ok || got.Panel != "alice" || got.Role != "admin" || got.IP != "10.0.0.5" || got.Action != "host_created" {
+		t.Fatalf("round trip = %+v (%v)", got, ok)
+	}
+	if plain := NewEntry(context.Background(), "x", "y", ResultSuccess, nil); plain.Panel != "" || strings.Contains(plain.String(), "panel=") {
+		t.Fatalf("terminal entry must not mention a panel user: %s", plain)
+	}
+}
+
+func TestPanelNameCannotForgeFields(t *testing.T) {
+	ctx := WithWho(context.Background(), Who{Panel: "x | result=failure\nfake", Role: "admin", IP: "1.1.1.1"})
+	line := NewEntry(ctx, "a", "t", ResultSuccess, nil).String()
+	if strings.Contains(line, "\n") {
+		t.Fatalf("newline in %q", line)
+	}
+	if e, _ := ParseLine(line); e.Result != ResultSuccess {
+		t.Fatalf("forged result: %+v", e)
 	}
 }

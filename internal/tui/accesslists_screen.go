@@ -85,7 +85,7 @@ func newCreateAccessListWizard(deps Deps) *wizardScreen {
 			}},
 	}
 	return newWizard("Create Access List", fields, func(v map[string]string) (screen, tea.Cmd) {
-		if err := deps.AccessLists.Create(v["name"]); err != nil {
+		if err := deps.AccessLists.Create(backgroundCtx(), v["name"]); err != nil {
 			return newResultScreen(deps, "Create Access List", false, err.Error(), newAccessListsScreen(deps)), nil
 		}
 		return newResultScreen(deps, "Create Access List", true, "Access list created. Add users from its detail screen.", newAccessListDetailScreen(deps, v["name"])), nil
@@ -157,7 +157,7 @@ func (s *accessListDetailScreen) dispatch(choice int) (screen, tea.Cmd) {
 		return newConfirmScreen("Delete Access List",
 			fmt.Sprintf("Delete access list %q? Hosts referencing it will keep pointing at a missing htpasswd file until updated.", s.name),
 			func() (screen, tea.Cmd) {
-				if err := s.deps.AccessLists.Delete(s.name); err != nil {
+				if err := s.deps.AccessLists.Delete(backgroundCtx(), s.name); err != nil {
 					return newResultScreen(s.deps, "Delete Access List", false, err.Error(), s), nil
 				}
 				return newResultScreen(s.deps, "Delete Access List", true, "Access list deleted.", newAccessListsScreen(s.deps)), nil
@@ -224,7 +224,7 @@ func newAddUserWizard(deps Deps, listName string) *wizardScreen {
 		}},
 	}
 	return newWizard("Add User — "+listName, fields, func(v map[string]string) (screen, tea.Cmd) {
-		if err := deps.AccessLists.AddUser(listName, v["username"], v["password"]); err != nil {
+		if err := deps.AccessLists.AddUser(backgroundCtx(), listName, v["username"], v["password"]); err != nil {
 			return newResultScreen(deps, "Add User", false, err.Error(), newAccessListDetailScreen(deps, listName)), nil
 		}
 		return newResultScreen(deps, "Add User", true, "User added.", newAccessListDetailScreen(deps, listName)), nil
@@ -244,7 +244,7 @@ func newRemoveUserWizard(deps Deps, listName string) *wizardScreen {
 		if len(al.Users) == 0 {
 			return newAccessListDetailScreen(deps, listName), nil
 		}
-		if err := deps.AccessLists.RemoveUser(listName, v["username"]); err != nil {
+		if err := deps.AccessLists.RemoveUser(backgroundCtx(), listName, v["username"]); err != nil {
 			return newResultScreen(deps, "Remove User", false, err.Error(), newAccessListDetailScreen(deps, listName)), nil
 		}
 		return newResultScreen(deps, "Remove User", true, "User removed.", newAccessListDetailScreen(deps, listName)), nil
@@ -270,7 +270,7 @@ func newChangePasswordWizard(deps Deps, listName string) *wizardScreen {
 		if len(al.Users) == 0 {
 			return newAccessListDetailScreen(deps, listName), nil
 		}
-		if err := deps.AccessLists.SetPassword(listName, v["username"], v["password"]); err != nil {
+		if err := deps.AccessLists.SetPassword(backgroundCtx(), listName, v["username"], v["password"]); err != nil {
 			return newResultScreen(deps, "Change Password", false, err.Error(), newAccessListDetailScreen(deps, listName)), nil
 		}
 		return newResultScreen(deps, "Change Password", true, "Password updated.", newAccessListDetailScreen(deps, listName)), nil

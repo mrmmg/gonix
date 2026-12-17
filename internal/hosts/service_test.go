@@ -2,13 +2,16 @@ package hosts
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mrmmg/gonix/internal/audit"
 	"github.com/mrmmg/gonix/internal/backup"
+	"github.com/mrmmg/gonix/internal/lock"
 	"github.com/mrmmg/gonix/internal/nginx"
 	"github.com/mrmmg/gonix/internal/snippet"
 )
@@ -295,5 +298,38 @@ func TestFixNamesRollsBackWhenNginxRejects(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(available, "h.test")); err != nil || !svc.Manager.IsEnabled("h.test") {
 		t.Fatal("rename was not rolled back")
+	}
+}
+
+func TestHostWriteIsRefusedWhileAnotherWriterHoldsTheLock(t *testing.T) {
+	svc, available, _ := newTestService(t, true)
+	path := filepath.Join(t.TempDir(), "w.lock")
+	held, err := lock.New(path, 0).Acquire(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.Lock = lock.New(path, 50*time.Millisecond)
+
+	if _, err := svc.CreateHost(context.Background(), testHost("example.com")); !errors.Is(err, lock.ErrBusy) {
+		t.Fatalf("want ErrBusy, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(available, "example.com")); !os.IsNotExist(err) {
+		t.Fatal("a refused write must not create the file")
+	}
+	held()
+	if _, err := svc.CreateHost(context.Background(), testHost("example.com")); err != nil {
+		t.Fatalf("after release: %v", err)
+	}
+}
+
+func TestHostAuditNamesPanelUser(t *testing.T) {
+	svc, _, _ := newTestService(t, true)
+	ctx := audit.WithWho(context.Background(), audit.Who{Panel: "alice", Role: "admin", IP: "10.0.0.9"})
+	if _, err := svc.CreateHost(ctx, testHost("example.com")); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(svc.Audit.Path())
+	if !strings.Contains(string(data), "action=host_created") || !strings.Contains(string(data), "panel=alice | role=admin | ip=10.0.0.9") {
+		t.Fatalf("audit log: %s", data)
 	}
 }

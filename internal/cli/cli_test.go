@@ -74,7 +74,7 @@ func newServices(t *testing.T) *app.Services {
 	return &app.Services{
 		ConfigPath: filepath.Join(root, "gonix.yaml"),
 		Exporter:   ex,
-		Config:     cfg, Manager: mgr, HostService: hostSvc, AccessLists: alStore,
+		Config:     cfg, Manager: mgr, HostService: hostSvc, AccessLists: &accesslist.Service{Store: alStore},
 		ErrorPages:  &errorpages.Service{Store: epStore, Manager: mgr, Tester: okTester{}, Audit: auditLog},
 		IPLists:     &iplist.Service{Store: ipStore, Manager: mgr, Writer: writer, OtherUsers: streamSvc.UsingIPList},
 		RealIP:      &realip.Service{Dir: cfg.Nginx.HTTPSnippetsDir, Writer: writer},

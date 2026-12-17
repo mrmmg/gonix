@@ -6,7 +6,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/mrmmg/gonix/internal/audit"
 	"github.com/mrmmg/gonix/internal/certificates"
 )
 
@@ -107,22 +106,7 @@ func (s *certActionScreen) startCertbotRenew() (screen, tea.Cmd) {
 // then makes Nginx pick the renewed files up.
 func newCertbotRenewScreen(deps Deps, certbot string, c certificates.Certificate, force bool) *liveRunScreen {
 	run := func(emit func(string)) error {
-		l, _ := certificates.CertbotLineage(c.CertPath)
-		name := l.Name
-		if name == "" {
-			name = c.Domain
-		}
-		err := certificates.RenewCertbot(backgroundCtx(), certbot, deps.Config.Certificates.LetsEncryptDir, name, force, emit)
-		entry := audit.Entry{User: audit.CurrentUser(), Action: "certbot_certificate_renewed", Target: name, Result: audit.ResultSuccess}
-		if err != nil {
-			entry.Result, entry.Error = audit.ResultFailure, err.Error()
-		} else {
-			reloadAfterRenewal(deps, emit)
-		}
-		if deps.Audit != nil {
-			_ = deps.Audit.Log(entry)
-		}
-		return err
+		return deps.CertOps.RenewCertbot(backgroundCtx(), c, force, emit)
 	}
 	return newLiveRunScreen("Renew Certificate (certbot) — "+c.Domain, run, func(err error) (screen, tea.Cmd) {
 		return newCertificatesScreen(deps), nil

@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/mrmmg/gonix/internal/audit"
 	"github.com/mrmmg/gonix/internal/backup"
 	"github.com/mrmmg/gonix/internal/certificates"
+	"github.com/mrmmg/gonix/internal/lock"
 	"github.com/mrmmg/gonix/internal/nginx"
 	"github.com/mrmmg/gonix/internal/snippet"
 )
@@ -39,6 +39,16 @@ type Service struct {
 	Audit    *audit.Logger
 	// DryRun, when set, records every change instead of making it.
 	DryRun *snippet.Plan
+	// Lock, when set, lets one writer at a time change a host.
+	Lock *lock.Lock
+}
+
+// lockWrite takes the write lock unless this is a dry run.
+func (s *Service) lockWrite(ctx context.Context) (func(), error) {
+	if s.DryRun != nil {
+		return func() {}, nil
+	}
+	return s.Lock.Acquire(ctx)
 }
 
 // ApplyResult describes what happened when applying a host change.
@@ -51,6 +61,11 @@ type ApplyResult struct {
 // there before), runs `nginx -t`, and rolls back automatically if the test
 // fails. It never leaves the live configuration in a broken state.
 func (s *Service) applyAndValidate(ctx context.Context, h nginx.Host, action string) (ApplyResult, error) {
+	release, err := s.lockWrite(ctx)
+	if err != nil {
+		return ApplyResult{}, err
+	}
+	defer release()
 	fileName := s.Manager.FileFor(h)
 	availablePath := filepath.Join(s.Manager.SitesAvailable, fileName)
 
@@ -69,13 +84,13 @@ func (s *Service) applyAndValidate(ctx context.Context, h nginx.Host, action str
 	}
 
 	if err := s.Manager.WriteHost(h); err != nil {
-		s.audit(action, fileName, audit.ResultFailure, err)
+		s.audit(ctx, action, fileName, audit.ResultFailure, err)
 		return ApplyResult{}, fmt.Errorf("writing host configuration: %w", err)
 	}
 
 	result, err := s.Tester.Test(ctx)
 	if err != nil {
-		s.audit(action, fileName, audit.ResultFailure, err)
+		s.audit(ctx, action, fileName, audit.ResultFailure, err)
 		return ApplyResult{}, fmt.Errorf("testing configuration: %w", err)
 	}
 
@@ -87,35 +102,26 @@ func (s *Service) applyAndValidate(ctx context.Context, h nginx.Host, action str
 			}
 		}
 		testErr := fmt.Errorf("nginx configuration test failed:\n%s", result.Output)
-		s.audit(action, fileName, audit.ResultFailure, testErr)
+		s.audit(ctx, action, fileName, audit.ResultFailure, testErr)
 		return ApplyResult{TestOutput: result.Output, RolledBack: rolledBack}, testErr
 	}
 
 	if s.Reloader != nil {
 		if err := s.Reloader.Reload(ctx); err != nil {
-			s.audit(action, fileName, audit.ResultFailure, err)
+			s.audit(ctx, action, fileName, audit.ResultFailure, err)
 			return ApplyResult{TestOutput: result.Output}, fmt.Errorf("reloading nginx: %w", err)
 		}
 	}
 
-	s.audit(action, fileName, audit.ResultSuccess, nil)
+	s.audit(ctx, action, fileName, audit.ResultSuccess, nil)
 	return ApplyResult{TestOutput: result.Output}, nil
 }
 
-func (s *Service) audit(action, target string, result audit.Result, err error) {
+func (s *Service) audit(ctx context.Context, action, target string, result audit.Result, err error) {
 	if s.Audit == nil {
 		return
 	}
-	e := audit.Entry{
-		Timestamp: time.Now(),
-		User:      audit.CurrentUser(),
-		Action:    action,
-		Target:    target,
-		Result:    result,
-	}
-	if err != nil {
-		e.Error = err.Error()
-	}
+	e := audit.NewEntry(ctx, action, target, result, err)
 	_ = s.Audit.Log(e)
 }
 
@@ -156,47 +162,62 @@ func (s *Service) UpdateHost(ctx context.Context, h nginx.Host) (ApplyResult, er
 
 // EnableHost creates the sites-enabled symlink and reloads Nginx.
 func (s *Service) EnableHost(ctx context.Context, fileName string) error {
+	release, err := s.lockWrite(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
 	if s.DryRun != nil {
 		s.DryRun.RecordNote("enable host " + fileName)
 		return nil
 	}
 	if err := s.Manager.Enable(fileName); err != nil {
-		s.audit("host_enabled", fileName, audit.ResultFailure, err)
+		s.audit(ctx, "host_enabled", fileName, audit.ResultFailure, err)
 		return err
 	}
 	if err := s.testAndReload(ctx); err != nil {
 		_ = s.Manager.Disable(fileName)
-		s.audit("host_enabled", fileName, audit.ResultFailure, err)
+		s.audit(ctx, "host_enabled", fileName, audit.ResultFailure, err)
 		return err
 	}
-	s.audit("host_enabled", fileName, audit.ResultSuccess, nil)
+	s.audit(ctx, "host_enabled", fileName, audit.ResultSuccess, nil)
 	return nil
 }
 
 // DisableHost removes the sites-enabled symlink and reloads Nginx. The
 // sites-available file is never touched.
 func (s *Service) DisableHost(ctx context.Context, fileName string) error {
+	release, err := s.lockWrite(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
 	if s.DryRun != nil {
 		s.DryRun.RecordNote("disable host " + fileName)
 		return nil
 	}
 	if err := s.Manager.Disable(fileName); err != nil {
-		s.audit("host_disabled", fileName, audit.ResultFailure, err)
+		s.audit(ctx, "host_disabled", fileName, audit.ResultFailure, err)
 		return err
 	}
 	if s.Reloader != nil {
 		if err := s.Reloader.Reload(ctx); err != nil {
-			s.audit("host_disabled", fileName, audit.ResultFailure, err)
+			s.audit(ctx, "host_disabled", fileName, audit.ResultFailure, err)
 			return err
 		}
 	}
-	s.audit("host_disabled", fileName, audit.ResultSuccess, nil)
+	s.audit(ctx, "host_disabled", fileName, audit.ResultSuccess, nil)
 	return nil
 }
 
 // DeleteHost backs up, removes the host's config file and symlink, and
 // reloads Nginx.
 func (s *Service) DeleteHost(ctx context.Context, fileName string) error {
+	release, err := s.lockWrite(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
 	availablePath := filepath.Join(s.Manager.SitesAvailable, fileName)
 	if s.DryRun != nil {
 		s.DryRun.RecordNote("disable host " + fileName)
@@ -207,16 +228,16 @@ func (s *Service) DeleteHost(ctx context.Context, fileName string) error {
 		return fmt.Errorf("creating backup before delete: %w", err)
 	}
 	if err := s.Manager.DeleteHost(fileName); err != nil {
-		s.audit("host_deleted", fileName, audit.ResultFailure, err)
+		s.audit(ctx, "host_deleted", fileName, audit.ResultFailure, err)
 		return err
 	}
 	if s.Reloader != nil {
 		if err := s.Reloader.Reload(ctx); err != nil {
-			s.audit("host_deleted", fileName, audit.ResultFailure, err)
+			s.audit(ctx, "host_deleted", fileName, audit.ResultFailure, err)
 			return err
 		}
 	}
-	s.audit("host_deleted", fileName, audit.ResultSuccess, nil)
+	s.audit(ctx, "host_deleted", fileName, audit.ResultSuccess, nil)
 	return nil
 }
 
@@ -285,6 +306,11 @@ func (s *Service) ReleaseHost(ctx context.Context, fileName string) error {
 // replaceFile swaps a host file's content for one that differs only in
 // comments: backup, write, nginx -t, and restore on failure.
 func (s *Service) replaceFile(ctx context.Context, fileName, old, content, action string) error {
+	release, err := s.lockWrite(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
 	path := filepath.Join(s.Manager.SitesAvailable, fileName)
 	if s.DryRun != nil {
 		s.DryRun.RecordFile(path, &content)
@@ -302,7 +328,7 @@ func (s *Service) replaceFile(ctx context.Context, fileName, old, content, actio
 		return fmt.Errorf("creating backup: %w", err)
 	}
 	if err := s.Manager.WriteFile(fileName, content); err != nil {
-		s.audit(action, fileName, audit.ResultFailure, err)
+		s.audit(ctx, action, fileName, audit.ResultFailure, err)
 		return err
 	}
 	result, err := s.Tester.Test(ctx)
@@ -313,10 +339,10 @@ func (s *Service) replaceFile(ctx context.Context, fileName, old, content, actio
 		if rerr := s.Backups.Restore(snap, path); rerr != nil {
 			err = fmt.Errorf("%w (restoring the previous file also failed: %v)", err, rerr)
 		}
-		s.audit(action, fileName, audit.ResultFailure, err)
+		s.audit(ctx, action, fileName, audit.ResultFailure, err)
 		return err
 	}
-	s.audit(action, fileName, audit.ResultSuccess, nil)
+	s.audit(ctx, action, fileName, audit.ResultSuccess, nil)
 	return nil
 }
 
@@ -369,6 +395,11 @@ type RenameResult struct {
 // their names unless includeAll is set. Everything is backed up first, and
 // rolled back when nginx -t fails.
 func (s *Service) FixNames(ctx context.Context, includeAll bool) (RenameResult, error) {
+	release, err := s.lockWrite(ctx)
+	if err != nil {
+		return RenameResult{}, err
+	}
+	defer release()
 	var res RenameResult
 	list, err := s.Manager.ListHosts()
 	if err != nil {
@@ -410,16 +441,16 @@ func (s *Service) FixNames(ctx context.Context, includeAll bool) (RenameResult, 
 		}
 		if err := s.Manager.Rename(r[0], r[1]); err != nil {
 			undo()
-			s.audit("hosts_renamed", r[0], audit.ResultFailure, err)
+			s.audit(ctx, "hosts_renamed", r[0], audit.ResultFailure, err)
 			return RenameResult{}, err
 		}
 		done = append(done, r)
 	}
 	if err := s.testAndReload(ctx); err != nil {
 		undo()
-		s.audit("hosts_renamed", "all", audit.ResultFailure, err)
+		s.audit(ctx, "hosts_renamed", "all", audit.ResultFailure, err)
 		return RenameResult{}, err
 	}
-	s.audit("hosts_renamed", fmt.Sprintf("%d files", len(done)), audit.ResultSuccess, nil)
+	s.audit(ctx, "hosts_renamed", fmt.Sprintf("%d files", len(done)), audit.ResultSuccess, nil)
 	return res, nil
 }

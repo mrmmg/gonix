@@ -10,9 +10,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/mrmmg/gonix/internal/audit"
+	"github.com/mrmmg/gonix/internal/diff"
+	"github.com/mrmmg/gonix/internal/lock"
 	"github.com/mrmmg/gonix/internal/nginx"
 )
 
@@ -33,6 +34,8 @@ type Writer struct {
 	Audit    *audit.Logger
 	// DryRun, when set, records every change instead of making it.
 	DryRun *Plan
+	// Lock, when set, lets one writer at a time through Apply.
+	Lock *lock.Lock
 }
 
 // Change is one change recorded in dry-run mode: a file write or removal,
@@ -113,6 +116,12 @@ func (w *Writer) Apply(ctx context.Context, action, target string, files ...File
 		return nil
 	}
 
+	release, err := w.Lock.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+
 	var saved []previous
 	restore := func() {
 		for i := len(saved) - 1; i >= 0; i-- {
@@ -145,16 +154,16 @@ func (w *Writer) Apply(ctx context.Context, action, target string, files ...File
 		if err != nil {
 			restore()
 			err = fmt.Errorf("writing %s: %w", f.Path, err)
-			w.audit(action, target, audit.ResultFailure, err)
+			w.audit(ctx, action, target, audit.ResultFailure, err)
 			return err
 		}
 	}
 
 	if err := w.testAndReload(ctx, restore); err != nil {
-		w.audit(action, target, audit.ResultFailure, err)
+		w.audit(ctx, action, target, audit.ResultFailure, err)
 		return err
 	}
-	w.audit(action, target, audit.ResultSuccess, nil)
+	w.audit(ctx, action, target, audit.ResultSuccess, nil)
 	return nil
 }
 
@@ -176,19 +185,44 @@ func (w *Writer) testAndReload(ctx context.Context, restore func()) error {
 	return nil
 }
 
-func (w *Writer) audit(action, target string, result audit.Result, err error) {
+func (w *Writer) audit(ctx context.Context, action, target string, result audit.Result, err error) {
 	if w.Audit == nil {
 		return
 	}
-	e := audit.Entry{
-		Timestamp: time.Now(),
-		User:      audit.CurrentUser(),
-		Action:    action,
-		Target:    target,
-		Result:    result,
-	}
-	if err != nil {
-		e.Error = err.Error()
-	}
+	e := audit.NewEntry(ctx, action, target, result, err)
 	_ = w.Audit.Log(e)
+}
+
+// PlannedChange is a Change in the form the CLI (--dry-run --json) and the
+// web panel show: what happens, to which path, and the unified diff.
+type PlannedChange struct {
+	Path    string `json:"path,omitempty"`
+	Action  string `json:"action"` // create, modify, remove, note
+	Note    string `json:"note,omitempty"`
+	Diff    string `json:"diff,omitempty"`
+	Content string `json:"content,omitempty"`
+}
+
+// Planned returns the recorded changes with their diffs.
+func (p *Plan) Planned() []PlannedChange {
+	out := []PlannedChange{}
+	for _, c := range p.Changes {
+		j := PlannedChange{Path: c.Path, Note: c.Note}
+		switch {
+		case c.Note != "":
+			j.Action = "note"
+		case c.Removed:
+			j.Action = "remove"
+			j.Diff = diff.Unified(c.Old, "", c.Path, "/dev/null")
+		case !c.Existed:
+			j.Action = "create"
+			j.Content = c.New
+			j.Diff = diff.Unified("", c.New, "/dev/null", c.Path)
+		default:
+			j.Action = "modify"
+			j.Diff = diff.Unified(c.Old, c.New, c.Path, c.Path)
+		}
+		out = append(out, j)
+	}
+	return out
 }

@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/mrmmg/gonix/internal/audit"
+	"github.com/mrmmg/gonix/internal/lock"
 	"github.com/mrmmg/gonix/internal/nginx"
 )
 
@@ -30,6 +30,8 @@ type Service struct {
 	Tester   ConfigTester
 	Reloader Reloader // may be nil; when nil, changes are validated but not reloaded
 	Audit    *audit.Logger
+	// Lock, when set, lets one writer at a time change a snippet.
+	Lock *lock.Lock
 }
 
 // Create writes a brand new snippet.
@@ -50,6 +52,11 @@ func (s *Service) Update(ctx context.Context, sn Snippet) error {
 }
 
 func (s *Service) apply(ctx context.Context, sn Snippet, action string) error {
+	release, err := s.Lock.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
 	content, err := s.Store.Render(sn)
 	if err != nil {
 		return err
@@ -59,7 +66,7 @@ func (s *Service) apply(ctx context.Context, sn Snippet, action string) error {
 	existed := readErr == nil
 
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		s.audit(action, sn.Name, audit.ResultFailure, err)
+		s.audit(ctx, action, sn.Name, audit.ResultFailure, err)
 		return fmt.Errorf("writing snippet %s: %w", path, err)
 	}
 
@@ -71,10 +78,10 @@ func (s *Service) apply(ctx context.Context, sn Snippet, action string) error {
 		}
 	}
 	if err := s.testAndReload(ctx, restore); err != nil {
-		s.audit(action, sn.Name, audit.ResultFailure, err)
+		s.audit(ctx, action, sn.Name, audit.ResultFailure, err)
 		return err
 	}
-	s.audit(action, sn.Name, audit.ResultSuccess, nil)
+	s.audit(ctx, action, sn.Name, audit.ResultSuccess, nil)
 	return nil
 }
 
@@ -82,6 +89,11 @@ func (s *Service) apply(ctx context.Context, sn Snippet, action string) error {
 // it, and restores the file if `nginx -t` fails afterwards (e.g. because a
 // hand-written host includes it).
 func (s *Service) Delete(ctx context.Context, name string) error {
+	release, err := s.Lock.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
 	users, err := s.UsedBy(name)
 	if err != nil {
 		return err
@@ -96,15 +108,15 @@ func (s *Service) Delete(ctx context.Context, name string) error {
 		return fmt.Errorf("reading snippet %s: %w", path, err)
 	}
 	if err := os.Remove(path); err != nil {
-		s.audit("error_pages_deleted", name, audit.ResultFailure, err)
+		s.audit(ctx, "error_pages_deleted", name, audit.ResultFailure, err)
 		return fmt.Errorf("deleting snippet %s: %w", path, err)
 	}
 	restore := func() { _ = os.WriteFile(path, previous, 0o644) }
 	if err := s.testAndReload(ctx, restore); err != nil {
-		s.audit("error_pages_deleted", name, audit.ResultFailure, err)
+		s.audit(ctx, "error_pages_deleted", name, audit.ResultFailure, err)
 		return err
 	}
-	s.audit("error_pages_deleted", name, audit.ResultSuccess, nil)
+	s.audit(ctx, "error_pages_deleted", name, audit.ResultSuccess, nil)
 	return nil
 }
 
@@ -147,19 +159,10 @@ func (s *Service) testAndReload(ctx context.Context, restore func()) error {
 	return nil
 }
 
-func (s *Service) audit(action, target string, result audit.Result, err error) {
+func (s *Service) audit(ctx context.Context, action, target string, result audit.Result, err error) {
 	if s.Audit == nil {
 		return
 	}
-	e := audit.Entry{
-		Timestamp: time.Now(),
-		User:      audit.CurrentUser(),
-		Action:    action,
-		Target:    target,
-		Result:    result,
-	}
-	if err != nil {
-		e.Error = err.Error()
-	}
+	e := audit.NewEntry(ctx, action, target, result, err)
 	_ = s.Audit.Log(e)
 }
