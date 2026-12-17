@@ -222,24 +222,50 @@ Only login and logout endpoints. No feature endpoints yet.
 
 ## Phase 3: Frontend scaffold
 
-- [ ] `web/` Vite project with Vue 3, TypeScript, Tailwind v4, Pinia, vue-router, PrimeVue
-- [ ] `src/styles/theme.css` tokens from `design-system.md`; Inter bundled locally
-- [ ] `src/lib/icons.ts` with `unplugin-icons` and `@iconify-json/tabler`; lint rule against importing `~icons/...` elsewhere
-- [ ] Generic slot-based components wrapping PrimeVue: Button, Field, Select, Modal, Table, Badge, Callout, Card, Tabs
-- [ ] `AppShell` (sidebar with the 6 groups, top bar) and `AuthLayout`
-- [ ] API client with 401 handling (to login) and 403 handling
-- [ ] Session store and `SessionTimer` with the 60 s expiry banner
-- [ ] Screens: Login (two steps), Session active, Panel closed, Change password, Session expired
-- [ ] `//go:build web` embed of `dist`, SPA fallback, hashed assets cached, `index.html` and `/api` `no-store`
-- [ ] Pre-compressed assets served with `Content-Encoding`
-- [ ] `make build-web` (npm ci, build, copy `dist`, `go build -tags web`); `make build` and `make test` still need no Node
-- [ ] `web/dist` and the copied `internal/webpanel/dist` are git-ignored
+**Status: done.**
+
+- [x] `web/` Vite project with Vue 3, TypeScript, Tailwind v4, Pinia, vue-router, PrimeVue
+- [x] `src/styles/theme.css` tokens from `design-system.md`; Inter bundled locally
+- [x] `src/lib/icons.ts` with `unplugin-icons` and `@iconify-json/tabler`; lint rule against importing `~icons/...` elsewhere
+- [x] Generic slot-based components wrapping PrimeVue: Button, Field, Select, Modal, Table, Badge, Callout, Card, Tabs
+- [x] `AppShell` (sidebar with the 6 groups, top bar) and `AuthLayout`
+- [x] API client with 401 handling (to login) and 403 handling
+- [x] Session store and `SessionTimer` with the 60 s expiry banner
+- [x] Screens: Login (two steps), Session active, Panel closed, Change password, Session expired
+- [x] `//go:build web` embed of `dist`, SPA fallback, hashed assets cached, `index.html` and `/api` `no-store`
+- [x] Pre-compressed assets served with `Content-Encoding`
+- [x] `make build-web` (npm ci, build, copy `dist`, `go build -tags web`); `make build` and `make test` still need no Node
+- [x] `web/dist` and the copied `internal/webpanel/dist` are git-ignored
 
 **Done when**
-- [ ] `vue-tsc` and the frontend lint pass
-- [ ] Logging in from a browser through the embedded binary works, with the timer and the expiry page
-- [ ] Gzipped bundle size is recorded here (target: well under 1 MB for the shell)
-- [ ] CSP is strict and the browser console shows no violation
+- [x] `vue-tsc` and the frontend lint pass
+- [x] Logging in from a browser through the embedded binary works, with the timer and the expiry page
+- [x] Gzipped bundle size is recorded here (target: well under 1 MB for the shell)
+- [x] CSP is strict and the browser console shows no violation
+
+### Results
+
+- **Bundle (gzip):** JS + CSS + HTML 102 KB (JS 98 KB), plus 71 KB of Inter woff2. Target was well under 1 MB.
+- **Checks:** `vue-tsc` clean, `eslint` clean (with the icon and PrimeVue import rules), `vitest` 12 tests, `make lint`, `go test` with and without `-tags web`.
+- **Real browser run** (agent-browser against `127.0.0.1`, scratch accounts, then removed): two-step login, a wrong
+  code gives only "Sign-in failed.", a good TOTP code opens the shell, the countdown ticks, the warning banner appears
+  at 60 s, the session ends at its limit and the browser lands on "Your session ended", a closed window shows the
+  closed page. The console had **no** CSP violation and no error in any of these.
+- Pre-compressed `.br` and `.gz` files are served with `Content-Encoding` and `Vary` (`spa_test.go`). A missing file
+  is a 404; an unknown path with no file extension falls back to `index.html`, so `/hosts/example.com` works.
+
+### Decisions and surprises
+
+- **PrimeVue is pinned to 4.5.5 (MIT), not 5.x.** PrimeVue 5 is under the commercial PrimeUI licence (free for small
+  organisations after confirming eligibility, and it draws an "Invalid PrimeUI License" watermark without a key). Decision #6
+  says "use PrimeVue"; v4 keeps that and keeps the project free of a licence key. Moving to 5 later is a licensing
+  choice for the owner, not a code change. `@primeuix/themes` is pinned to 1.2.5 for the same reason.
+- The panel now sends `Cache-Control: no-store` for `index.html` and long-lived caching only for `assets/`.
+- Screens other than the sign-in set (Login, Panel closed, Session expired, Change password) and the shell are
+  placeholders. The shell's sidebar shows all 6 groups; entries without a screen are disabled with a tooltip.
+- The 409 "Session already active" case is a callout on the login card, as designed.
+- Not done on purpose: dark mode, mobile layout (still in the "Not designed yet" list).
+- `make build-web` is the only target that needs Node. `make build` and `make test` still do not.
 
 ---
 
