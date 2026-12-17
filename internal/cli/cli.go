@@ -166,8 +166,11 @@ func Run(args []string, stdout, stderr io.Writer, build Builder, defaultConfig s
 	if e.cfgPath == "" {
 		e.cfgPath = defaultConfig
 	}
-	if strings.HasPrefix(cmd.path, "web user") && RequireRoot && os.Geteuid() != 0 {
+	if strings.HasPrefix(cmd.path, "web ") && RequireRoot && os.Geteuid() != 0 {
 		return fail(fmt.Errorf("this command requires root privileges; run it with sudo"))
+	}
+	if e.DryRun {
+		e.plan = &snippet.Plan{} // commands that do not build the services still record into it
 	}
 	if needsServices(cmd) {
 		if RequireRoot && os.Geteuid() != 0 {
@@ -190,7 +193,6 @@ func Run(args []string, stdout, stderr io.Writer, build Builder, defaultConfig s
 		}
 		svc.Audit.Actor = "cli"
 		if e.DryRun {
-			e.plan = &snippet.Plan{}
 			svc.Snippets.DryRun = e.plan
 			svc.HostService.DryRun = e.plan
 		}
@@ -204,7 +206,7 @@ func Run(args []string, stdout, stderr io.Writer, build Builder, defaultConfig s
 
 // needsServices is false for commands that work without a configuration.
 func needsServices(c command) bool {
-	return !strings.HasPrefix(c.path, "skill") && !strings.HasPrefix(c.path, "web user") && c.path != "instances" && c.path != "update" && c.path != "mcp" && c.path != "exporter dashboard"
+	return !strings.HasPrefix(c.path, "skill") && !strings.HasPrefix(c.path, "web ") && c.path != "instances" && c.path != "update" && c.path != "mcp" && c.path != "exporter dashboard"
 }
 
 // done reports a successful write: the plan in dry-run mode, else msg.

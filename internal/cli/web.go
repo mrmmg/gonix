@@ -19,16 +19,16 @@ var webDir = webauth.DefaultDir
 
 func init() {
 	register(
-		command{path: "web user add", args: "<name> --role admin|viewer   (password on stdin or prompt)", summary: "Create a web panel account; shows the 2FA QR and recovery codes once", run: webUserAdd},
+		command{path: "web user add", write: true, args: "<name> --role admin|viewer   (password on stdin or prompt)", summary: "Create a web panel account; shows the 2FA QR and recovery codes once", run: webUserAdd},
 		command{path: "web user list", summary: "List web panel accounts", run: webUserList},
 		command{path: "web user show", args: "<name>", summary: "Show one account (never any secret)", run: webUserShow},
-		command{path: "web user remove", args: "<name> --yes", summary: "Delete an account", run: webUserRemove},
-		command{path: "web user enable", args: "<name>", summary: "Allow an account to log in", run: webUserEnable(true)},
-		command{path: "web user disable", args: "<name>", summary: "Stop an account from logging in", run: webUserEnable(false)},
-		command{path: "web user role", args: "<name> admin|viewer", summary: "Change an account's role", run: webUserRole},
-		command{path: "web user reset-password", args: "<name>   (new password on stdin or prompt)", summary: "Set a new password; it must be changed at the next login", run: webUserResetPassword},
-		command{path: "web user reset-2fa", args: "<name>", summary: "New authenticator secret and recovery codes, shown once", run: webUserReset2FA},
-		command{path: "web user recovery", args: "<name>", summary: "New recovery codes, shown once", run: webUserRecovery},
+		command{path: "web user remove", write: true, args: "<name> --yes", summary: "Delete an account", run: webUserRemove},
+		command{path: "web user enable", write: true, args: "<name>", summary: "Allow an account to log in", run: webUserEnable(true)},
+		command{path: "web user disable", write: true, args: "<name>", summary: "Stop an account from logging in", run: webUserEnable(false)},
+		command{path: "web user role", write: true, args: "<name> admin|viewer", summary: "Change an account's role", run: webUserRole},
+		command{path: "web user reset-password", write: true, args: "<name>   (new password on stdin or prompt)", summary: "Set a new password; it must be changed at the next login", run: webUserResetPassword},
+		command{path: "web user reset-2fa", write: true, args: "<name>", summary: "New authenticator secret and recovery codes, shown once", run: webUserReset2FA},
+		command{path: "web user recovery", write: true, args: "<name>", summary: "New recovery codes, shown once", run: webUserRecovery},
 	)
 }
 

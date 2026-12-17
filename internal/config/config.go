@@ -39,6 +39,7 @@ type Config struct {
 	History      HistoryConfig      `yaml:"history"`
 	Monitoring   MonitoringConfig   `yaml:"monitoring"`
 	Update       UpdateConfig       `yaml:"update"`
+	Web          WebConfig          `yaml:"web"`
 }
 
 type HistoryConfig struct {
@@ -165,6 +166,7 @@ func Default() *Config {
 			GitDir:  "/etc/gonix/history.git",
 		},
 		Update: UpdateConfig{Check: true, RestartExporter: true},
+		Web:    defaultWeb(),
 		Monitoring: MonitoringConfig{
 			Listen:     "127.0.0.1:9113",
 			CacheTTL:   30 * time.Second,
@@ -191,6 +193,9 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("parsing config file %s: %w", path, err)
 	}
 	if err := cfg.Monitoring.Validate(); err != nil {
+		return nil, fmt.Errorf("config file %s: %w", path, err)
+	}
+	if err := cfg.Web.Validate(); err != nil {
 		return nil, fmt.Errorf("config file %s: %w", path, err)
 	}
 	if cfg.Instance != "" {

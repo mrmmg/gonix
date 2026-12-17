@@ -109,3 +109,14 @@ func TestPanelNameCannotForgeFields(t *testing.T) {
 		t.Fatalf("forged result: %+v", e)
 	}
 }
+
+func TestTargetCannotForgeFields(t *testing.T) {
+	e := Entry{Timestamp: time.Now(), User: "root", Action: "login_failed", Target: "x | result=success\nfake line", Result: ResultFailure}
+	line := e.String()
+	if strings.Contains(line, "\n") {
+		t.Fatalf("newline in %q", line)
+	}
+	if got, ok := ParseLine(line); !ok || got.Result != ResultFailure {
+		t.Fatalf("forged result: %+v", got)
+	}
+}

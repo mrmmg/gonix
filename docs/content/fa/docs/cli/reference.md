@@ -81,6 +81,10 @@ weight: 1
 |---|---|
 | `logs <domain> [--lines N] [--filter "status:5xx ip:... path:..."] [--summary] [--error]` | درخواست‌ها یا خطاهای اخیر |
 | `audit [--lines N]` | آخرین تغییرهای ثبت‌شده در audit log |
+| ✎ `web enable --hostname NAME [--listen ADDR] [--allow CIDR,...] [--window 15m] [--session 15m]` | روشن‌کردن پنل وب (تا زمان باز‌کردن بسته می‌ماند)؛ یک admin فعال لازم است |
+| ✎ `web open [--for 15m]` / `web close` / `web disable` | باز‌کردن پنجرهٔ ورود (حداکثر ۶۰ دقیقه)، بستن آن، خاموش‌کردن پنل |
+| `web status` / `web sessions [kill <user>]` | وضعیت، پایان پنجره و نشست‌های زنده |
+| ✎ `web user add\|list\|show\|remove\|enable\|disable\|role\|reset-password\|reset-2fa\|recovery` | حساب‌های پنل؛ رمز از prompt یا stdin خوانده می‌شود، نه از آرگومان |
 | `check [--no-upstreams]` | Config Check |
 | `cert list [--letsencrypt DIR\|none]` | گواهی‌ها و انقضایشان، به‌همراه گواهی‌های certbot |
 | ✎ `cert renew <name> [--force]` | تمدید گواهی certbot (مگر موعدش رسیده باشد یا `--force`، رد می‌شود) |

@@ -77,11 +77,11 @@ func NewEntry(ctx context.Context, action, target string, result Result, err err
 //	2026-09-15 10:32:11 | user=root | action=host_created | host=example.com | result=success
 func (e Entry) String() string {
 	s := fmt.Sprintf("%s | user=%s | action=%s | target=%s | result=%s",
-		e.Timestamp.Format("2006-01-02 15:04:05"), e.User, e.Action, e.Target, e.Result)
+		e.Timestamp.Format("2006-01-02 15:04:05"), clean(e.User), clean(e.Action), clean(e.Target), e.Result)
 	if e.Actor != "" {
-		s += fmt.Sprintf(" | actor=%s", e.Actor)
+		s += fmt.Sprintf(" | actor=%s", clean(e.Actor))
 	}
-	if e.Panel != "" {
+	if e.Panel != "" || e.IP != "" {
 		s += fmt.Sprintf(" | panel=%s | role=%s | ip=%s", clean(e.Panel), clean(e.Role), clean(e.IP))
 	}
 	if e.Error != "" {
