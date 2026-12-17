@@ -291,18 +291,27 @@ Only login and logout endpoints. No feature endpoints yet.
 
 ## Phase 5: Read-only features
 
-- [ ] `api/openapi.yaml` and `scripts/gen-api-types.sh` producing `web/src/api/schema.d.ts`
-- [ ] Go test: router and spec list the same paths
-- [ ] Contract test: responses match their schema
-- [ ] Read endpoints for hosts, certificates, access lists, IP lists, rate limits, upstreams, streams, error pages, config check, history, monitoring, nginx status, settings
-- [ ] SSE `/api/v1/logs/stream` (works with `proxy_buffering off`; origin and session checked)
-- [ ] Screens: Dashboard, Hosts list and detail (read-only tabs, Config view), Certificates, Logs (live), Config Check, History and diff, Monitoring, Nginx Status
-- [ ] Viewer mode: write controls hidden or disabled with the tooltip "Viewers cannot change settings"
+- [x] `api/openapi.yaml` and `scripts/gen-api-types.sh` (a small Python script, no new npm dependency: openapi-typescript needs TypeScript 5) producing `web/src/api/schema.d.ts`
+- [x] Go test: router and spec list the same paths
+- [x] Contract test: responses match their schema
+- [x] Read endpoints for hosts, certificates, access lists, IP lists, rate limits, upstreams, streams, error pages, config check, history, monitoring, nginx status, settings
+- [x] SSE `/api/v1/logs/stream` (works with `proxy_buffering off`; origin and session checked)
+- [x] Screens: Dashboard, Hosts list and detail (read-only tabs, Config view), Certificates, Logs (live), Config Check, History and diff, Monitoring, Nginx Status
+- [x] Viewer mode: write controls hidden or disabled with the tooltip "Viewers cannot change settings"
 
 **Done when**
-- [ ] A `viewer` account browses every read screen
-- [ ] A test proves no write endpoint is reachable for a viewer (every non-GET route returns 403)
-- [ ] Contract and path tests pass
+- [x] A `viewer` account browses every read screen
+- [x] A test proves no write endpoint is reachable for a viewer (every non-GET route returns 403)
+- [x] Contract and path tests pass
+
+**Notes (done)**
+- Routes live in `internal/webpanel/api.go` (`apiRoutes()`), all behind `authed`. JSON shapes are in `internal/view`, shared with the CLI's `--json`, so one thing never has two shapes.
+- `internal/apptest` is the shared fixture (real services on temp dirs, fake `nginx -t`).
+- Contract test validates every GET answer against the spec and rejects fields the spec does not list (negative control run: an extra field fails it).
+- `getSettings` leaves the `web:` section out on purpose; a test checks no secret word appears in any answer.
+- Logs: SSE ends with the session (checked every 15 s), after 15 min, and drops lines for a slow reader instead of growing memory.
+- Checked in a real browser (agent-browser) as admin and viewer: all screens render, live log lines arrive, console clean.
+- Viewer write controls: `ViewerHint.vue` and `session.canWrite` exist for phase 6; phase 5 has no write route (POST on a data route answers 404).
 
 ---
 
