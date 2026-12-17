@@ -9,13 +9,17 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/mrmmg/gonix/internal/app"
 	"github.com/mrmmg/gonix/internal/audit"
+	"github.com/mrmmg/gonix/internal/certificates"
 	"github.com/mrmmg/gonix/internal/config"
 	"github.com/mrmmg/gonix/internal/webauth"
 	"github.com/mrmmg/gonix/internal/webpanel"
+	"github.com/mrmmg/gonix/internal/webvhost"
 )
 
 func init() {
@@ -54,6 +58,9 @@ func webEnable(e *env, args []string) error {
 	session := fs.String("session", "", "how long one login lasts (1m to 60m)")
 	always := fs.Bool("always-on", false, "skip the window (run as a service)")
 	token := fs.Bool("require-open-token", false, "print a single-use link with 'web open'")
+	noVhost := fs.Bool("no-vhost", false, "do not write the nginx host (you proxy the panel yourself)")
+	certFile := fs.String("tls-cert", "", "certificate file for the nginx host (default: a stored certificate that covers the host name)")
+	keyFile := fs.String("tls-key", "", "private key file for --tls-cert")
 	if _, err := parseFlags(fs, args); err != nil {
 		return err
 	}
@@ -98,12 +105,25 @@ func webEnable(e *env, args []string) error {
 	}
 	if e.DryRun {
 		e.plan.RecordNote("turn the web panel on for " + w.Hostname + " (listening on " + w.Listen + ")")
+		if !*noVhost {
+			if err := e.applyPanelVhost(cfg, w, *certFile, *keyFile); err != nil {
+				return err
+			}
+		}
 		return e.done("")
 	}
 	if err := store.EnsureKey(); err != nil {
 		return err
 	}
+	if !*noVhost {
+		if err := e.applyPanelVhost(cfg, w, *certFile, *keyFile); err != nil {
+			return err
+		}
+	}
 	if err := config.SaveWeb(e.cfgPath, w); err != nil {
+		if !*noVhost {
+			_ = e.removePanelVhost(cfg)
+		}
 		return err
 	}
 	e.accountAudit("web_panel_enabled", w.Hostname, nil)
@@ -144,7 +164,13 @@ func webDisable(e *env, args []string) error {
 	}
 	if e.DryRun {
 		e.plan.RecordNote("close the web panel and turn it off")
+		if err := e.removePanelVhost(cfg); err != nil {
+			return err
+		}
 		return e.done("")
+	}
+	if err := e.removePanelVhost(cfg); err != nil {
+		return err
 	}
 	c := e.client(cfg)
 	if err := c.Close(); err != nil && !errors.Is(err, webpanel.ErrNotRunning) {
@@ -383,4 +409,69 @@ func webSessions(e *env, args []string) error {
 		return err
 	}
 	return e.show(st.Sessions, func(w io.Writer) { writeSessions(w, st.Sessions) })
+}
+
+// panelVhost returns the vhost service on top of freshly built services, so
+// the write goes through the same lock, nginx -t and rollback as every other.
+func (e *env) panelVhost() (*webvhost.Service, *app.Services, error) {
+	svc, err := mcpBuild(e.cfgPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	svc.Audit.Actor = "cli"
+	if e.DryRun {
+		svc.Snippets.DryRun = e.plan
+	}
+	n := svc.Config.Nginx
+	return &webvhost.Service{SitesAvailable: n.SitesAvailable, SitesEnabled: n.SitesEnabled, Writer: svc.Snippets}, svc, nil
+}
+
+func (e *env) applyPanelVhost(cfg *config.Config, w config.WebConfig, certFile, keyFile string) error {
+	vh, svc, err := e.panelVhost()
+	if err != nil {
+		return err
+	}
+	cfg = svc.Config
+	tls := webvhost.TLS{CertFile: certFile, KeyFile: keyFile}
+	if (certFile == "") != (keyFile == "") {
+		return usageErr("--tls-cert and --tls-key go together")
+	}
+	if certFile == "" {
+		c, ok := certificateFor(cfg, w.Hostname)
+		if !ok {
+			return usageErr("no stored certificate covers %s; pass --tls-cert and --tls-key, get one with 'gonix cert', or use --no-vhost", w.Hostname)
+		}
+		tls = webvhost.TLS{CertFile: c.CertPath, KeyFile: c.KeyPath}
+	}
+	set, err := webvhost.FromConfig(w, tls, cfg.Nginx.HTTPPort, cfg.Nginx.HTTPSPort, svc.Manager.Renderer.Build.HTTP2Directive())
+	if err != nil {
+		return usageErr("%v", err)
+	}
+	return vh.Apply(context.Background(), set)
+}
+
+func (e *env) removePanelVhost(cfg *config.Config) error {
+	vh, _, err := e.panelVhost()
+	if err != nil {
+		return err
+	}
+	if !vh.Exists() && !vh.Enabled() {
+		return nil
+	}
+	return vh.Remove(context.Background())
+}
+
+// certificateFor finds a stored, valid certificate that covers host.
+func certificateFor(cfg *config.Config, host string) (certificates.Certificate, bool) {
+	for _, c := range certificates.All(cfg.Certificates.Directory, cfg.Certificates.LetsEncryptDir) {
+		if c.ParseError != "" || !c.KeyMatches || c.Status == certificates.StatusExpired {
+			continue
+		}
+		for _, n := range append([]string{c.Domain}, c.SANs...) {
+			if n == host || (strings.HasPrefix(n, "*.") && strings.Count(host, ".") == strings.Count(n, ".") && strings.HasSuffix(host, n[1:])) {
+				return c, true
+			}
+		}
+	}
+	return certificates.Certificate{}, false
 }

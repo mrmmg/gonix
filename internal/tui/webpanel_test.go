@@ -1,0 +1,50 @@
+package tui
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestWebPanelScreensManageUsers(t *testing.T) {
+	deps := testDeps(t)
+	deps.Config.Web.Dir = t.TempDir()
+	if err := os.Chmod(deps.Config.Web.Dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	deps.Config.Web.ControlSocket = t.TempDir() + "/none.sock"
+	st := webStore(deps)
+
+	enr, err := st.Add("alice", "admin", "a-long-test-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := enrollmentText("done", enr)
+	if !strings.Contains(text, enr.TOTPSecret) || !strings.Contains(text, enr.RecoveryCodes[0]) {
+		t.Fatal("the one-time secrets are not shown")
+	}
+
+	// the screens render without a running panel, and show a note not a crash
+	for _, sc := range []screen{newWebPanelScreen(deps), newWebUsersScreen(deps), newWebUserScreen(deps, "alice"), newWebSessionsScreen(deps)} {
+		if v := sc.View(100, 30); v == "" {
+			t.Fatalf("%T rendered nothing", sc)
+		}
+	}
+	if v := newWebPanelScreen(deps).View(100, 30); !strings.Contains(v, "off") {
+		t.Fatalf("a disabled panel must say so:\n%s", v)
+	}
+
+	// each action goes through the same store as the CLI
+	us := newWebUserScreen(deps, "alice")
+	us.dispatch(1) // make viewer
+	if info, _ := st.Get("alice"); info.Role != "admin" {
+		t.Fatal("the last admin was demoted")
+	}
+	if _, err := st.Add("bob", "viewer", "another-long-password"); err != nil {
+		t.Fatal(err)
+	}
+	newWebUserScreen(deps, "bob").dispatch(0) // disable
+	if info, _ := st.Get("bob"); info.Enabled {
+		t.Fatal("bob is still enabled")
+	}
+}

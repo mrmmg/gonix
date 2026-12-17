@@ -19,7 +19,7 @@ func TestWebServeOpenCloseOverRealSockets(t *testing.T) {
 	h, cfgFile := webCLI(t)
 	stdin = strings.NewReader("a-long-test-password\n")
 	h.ok("--config", cfgFile, "web", "user", "add", "alice", "--role", "admin")
-	h.ok("--config", cfgFile, "web", "enable", "--hostname", "panel.lan")
+	h.ok("--config", cfgFile, "web", "enable", "--no-vhost", "--hostname", "panel.lan")
 
 	cfg, err := config.Load(cfgFile)
 	if err != nil {

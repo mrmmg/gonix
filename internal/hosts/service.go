@@ -3,6 +3,7 @@ package hosts
 import (
 	"context"
 	"fmt"
+	"github.com/mrmmg/gonix/internal/webvhost"
 	"os"
 	"path/filepath"
 	"slices"
@@ -127,6 +128,9 @@ func (s *Service) audit(ctx context.Context, action, target string, result audit
 
 // CreateHost validates and writes a brand new host, applying it safely.
 func (s *Service) CreateHost(ctx context.Context, h nginx.Host) (ApplyResult, error) {
+	if err := s.refuseProtected(s.Manager.FileFor(h)); err != nil {
+		return ApplyResult{}, err
+	}
 	if h.Adopted != nil {
 		return ApplyResult{}, fmt.Errorf("host %s is adopted from an existing file and cannot be created", h.ServerName)
 	}
@@ -144,6 +148,9 @@ func (s *Service) CreateHost(ctx context.Context, h nginx.Host) (ApplyResult, er
 
 // UpdateHost writes changes to an existing host, applying them safely.
 func (s *Service) UpdateHost(ctx context.Context, h nginx.Host) (ApplyResult, error) {
+	if err := s.refuseProtected(s.Manager.FileFor(h)); err != nil {
+		return ApplyResult{}, err
+	}
 	aliases := h.ServerAlias
 	if h.Adopted != nil {
 		// A hand-written file may use names GoNix would not create
@@ -162,6 +169,9 @@ func (s *Service) UpdateHost(ctx context.Context, h nginx.Host) (ApplyResult, er
 
 // EnableHost creates the sites-enabled symlink and reloads Nginx.
 func (s *Service) EnableHost(ctx context.Context, fileName string) error {
+	if err := s.refuseProtected(fileName); err != nil {
+		return err
+	}
 	release, err := s.lockWrite(ctx)
 	if err != nil {
 		return err
@@ -187,6 +197,9 @@ func (s *Service) EnableHost(ctx context.Context, fileName string) error {
 // DisableHost removes the sites-enabled symlink and reloads Nginx. The
 // sites-available file is never touched.
 func (s *Service) DisableHost(ctx context.Context, fileName string) error {
+	if err := s.refuseProtected(fileName); err != nil {
+		return err
+	}
 	release, err := s.lockWrite(ctx)
 	if err != nil {
 		return err
@@ -213,6 +226,9 @@ func (s *Service) DisableHost(ctx context.Context, fileName string) error {
 // DeleteHost backs up, removes the host's config file and symlink, and
 // reloads Nginx.
 func (s *Service) DeleteHost(ctx context.Context, fileName string) error {
+	if err := s.refuseProtected(fileName); err != nil {
+		return err
+	}
 	release, err := s.lockWrite(ctx)
 	if err != nil {
 		return err
@@ -269,6 +285,9 @@ func (s *Service) testAndReload(ctx context.Context) error {
 // same configuration; the file is still checked with nginx -t, and
 // restored if the check fails. No reload is needed.
 func (s *Service) AdoptHost(ctx context.Context, fileName string) (nginx.AdoptionReport, error) {
+	if err := s.refuseProtected(fileName); err != nil {
+		return nginx.AdoptionReport{}, err
+	}
 	content, err := s.Manager.RawConfig(fileName)
 	if err != nil {
 		return nginx.AdoptionReport{}, err
@@ -292,6 +311,9 @@ func (s *Service) AdoptHost(ctx context.Context, fileName string) (nginx.Adoptio
 // ReleaseHost undoes AdoptHost: the file goes back to being unmanaged,
 // keeping every change GoNix made while it managed it.
 func (s *Service) ReleaseHost(ctx context.Context, fileName string) error {
+	if err := s.refuseProtected(fileName); err != nil {
+		return err
+	}
 	content, err := s.Manager.RawConfig(fileName)
 	if err != nil {
 		return err
@@ -453,4 +475,16 @@ func (s *Service) FixNames(ctx context.Context, includeAll bool) (RenameResult, 
 	}
 	s.audit(ctx, "hosts_renamed", fmt.Sprintf("%d files", len(done)), audit.ResultSuccess, nil)
 	return res, nil
+}
+
+// refuseProtected stops every ordinary host operation on the web panel's own
+// vhost. The web panel reaches nginx only through this service, so this is
+// what keeps it from cutting off its own door; the terminal changes that
+// file through 'gonix web enable/disable'.
+func (s *Service) refuseProtected(fileName string) error {
+	content, _ := s.Manager.RawConfig(fileName)
+	if webvhost.IsProtected(fileName, content) {
+		return webvhost.ErrProtected
+	}
+	return nil
 }

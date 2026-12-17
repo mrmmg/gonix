@@ -82,8 +82,8 @@ Common `host add` / `host set` flags:
 |---|---|
 | `logs <domain> [--lines N] [--filter "status:5xx ip:... path:..."] [--summary] [--error]` | Recent requests or errors |
 | `audit [--lines N]` | Latest audited changes |
-| ✎ `web enable --hostname NAME [--listen ADDR] [--allow CIDR,...] [--window 15m] [--session 15m]` | Turn the web panel on (it stays closed until opened); needs an enabled admin |
-| ✎ `web open [--for 15m]` / `web close` / `web disable` | Open a login window (max 60 minutes), close it, turn the panel off |
+| ✎ `web enable --hostname NAME [--listen ADDR] [--allow CIDR,...] [--window 15m] [--session 15m] [--tls-cert F --tls-key F] [--no-vhost]` | Turn the web panel on and write its protected nginx host (tested with `nginx -t`, rolled back on failure); it stays closed until opened; needs an enabled admin |
+| ✎ `web open [--for 15m]` / `web close` / `web disable` | Open a login window (max 60 minutes), close it, turn the panel off and remove its nginx host |
 | `web status` / `web sessions [kill <user>]` | State, window end and live sessions |
 | ✎ `web user add\|list\|show\|remove\|enable\|disable\|role\|reset-password\|reset-2fa\|recovery` | Panel accounts; passwords come from a prompt or stdin, never an argument |
 | `check [--no-upstreams]` | Config Check |

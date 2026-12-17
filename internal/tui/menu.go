@@ -36,6 +36,7 @@ const (
 	miConfigCheck
 	miHistory
 	miMonitoring
+	miWebPanel
 	miUpdates
 	miSettings
 	miLab
@@ -59,6 +60,7 @@ func newMainMenu(deps Deps) *mainMenu {
 		{title: "Config Check", desc: "conflicts, missing files, expiring certificates, dead upstreams"},
 		{title: "Configuration History", desc: "every change as a Git commit; diff and restore"},
 		{title: "Monitoring", desc: "Prometheus exporter for Grafana: control and settings"},
+		{title: "Web panel", desc: "browser access: window, sessions and users"},
 		{title: "Updates", desc: "check for a new GoNix release and how to install it"},
 		{title: "Settings", desc: "GoNix configuration and update options"},
 		{title: "Lab", desc: "a separate Nginx with hand-written test hosts, for trying GoNix"},
@@ -165,6 +167,8 @@ func (s *mainMenu) Update(msg tea.Msg) (screen, tea.Cmd) {
 				return s, navPush(newHistoryScreen(s.deps))
 			case miMonitoring:
 				return s, navPush(newMonitoringScreen(s.deps))
+			case miWebPanel:
+				return s, navPush(newWebPanelScreen(s.deps))
 			case miUpdates:
 				return s, navPush(newUpdateScreen(s.deps))
 			case miSettings:

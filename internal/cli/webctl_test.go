@@ -42,14 +42,14 @@ func TestWebEnableRules(t *testing.T) {
 			t.Fatalf("%s: a refused enable changed the file", name)
 		}
 	}
-	if out := h.ok("--config", cfg, "--dry-run", "web", "enable", "--hostname", "panel.lan"); !strings.Contains(out, "panel.lan") {
+	if out := h.ok("--config", cfg, "--dry-run", "web", "enable", "--no-vhost", "--hostname", "panel.lan"); !strings.Contains(out, "panel.lan") {
 		t.Fatalf("dry run: %s", out)
 	}
 	if c, _ := config.Load(cfg); c.Web.Enabled {
 		t.Fatal("a dry run changed the file")
 	}
 
-	h.ok("--config", cfg, "web", "enable", "--hostname", "panel.lan", "--window", "10m", "--allow", "192.168.0.0/16,10.0.0.0/8")
+	h.ok("--config", cfg, "web", "enable", "--no-vhost", "--hostname", "panel.lan", "--window", "10m", "--allow", "192.168.0.0/16,10.0.0.0/8")
 	c, err := config.Load(cfg)
 	if err != nil || !c.Web.Enabled || c.Web.Hostname != "panel.lan" || c.Web.Window.Minutes() != 10 || len(c.Web.Allow) != 2 {
 		t.Fatalf("%+v %v", c.Web, err)
@@ -84,5 +84,43 @@ func TestWebEnableRules(t *testing.T) {
 	h.fails(2, "--config", cfg, "web", "open", "--for", "61m")
 	if log, _ := os.ReadFile(c.Logs.AuditFile); !strings.Contains(string(log), "web_panel_enabled") || !strings.Contains(string(log), "web_panel_disabled") {
 		t.Fatalf("audit:\n%s", log)
+	}
+}
+
+func TestWebEnableWritesAndDisableRemovesTheVhost(t *testing.T) {
+	h, cfg := webCLI(t)
+	stdin = strings.NewReader("a-long-test-password\n")
+	h.ok("--config", cfg, "web", "user", "add", "alice", "--role", "admin")
+	avail := h.svc.Config.Nginx.SitesAvailable
+	vhost := filepath.Join(avail, "gonix-web-panel")
+	enabled := filepath.Join(h.svc.Config.Nginx.SitesEnabled, "gonix-web-panel")
+
+	// no certificate covers the name: refused, nothing written
+	h.fails(2, "--config", cfg, "web", "enable", "--hostname", "panel.lan")
+	if c, _ := config.Load(cfg); c.Web.Enabled {
+		t.Fatal("a refused enable changed the file")
+	}
+	// a dry run shows the file and writes nothing
+	if out := h.ok("--config", cfg, "--dry-run", "web", "enable", "--hostname", "panel.lan", "--tls-cert", "/c/f.pem", "--tls-key", "/c/k.pem"); !strings.Contains(out, "gonix-web-panel") {
+		t.Fatalf("dry run: %s", out)
+	}
+	if _, err := os.Stat(vhost); err == nil {
+		t.Fatal("a dry run wrote the vhost")
+	}
+
+	h.ok("--config", cfg, "web", "enable", "--hostname", "panel.lan", "--tls-cert", "/c/f.pem", "--tls-key", "/c/k.pem", "--allow", "10.0.0.0/8")
+	data, err := os.ReadFile(vhost)
+	if err != nil || !strings.Contains(string(data), "allow 10.0.0.0/8;") || !strings.Contains(string(data), "server_name panel.lan;") {
+		t.Fatalf("%v\n%s", err, data)
+	}
+	if _, err := os.Lstat(enabled); err != nil {
+		t.Fatal("the vhost is not enabled")
+	}
+
+	h.ok("--config", cfg, "web", "disable")
+	for _, p := range []string{vhost, enabled} {
+		if _, err := os.Lstat(p); err == nil {
+			t.Fatalf("%s is still there", p)
+		}
 	}
 }
