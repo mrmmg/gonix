@@ -13,6 +13,7 @@ import (
 	"github.com/mrmmg/gonix/internal/app"
 	"github.com/mrmmg/gonix/internal/hosts"
 	"github.com/mrmmg/gonix/internal/lint"
+	"github.com/mrmmg/gonix/internal/lock"
 	"github.com/mrmmg/gonix/internal/logs"
 	"github.com/mrmmg/gonix/internal/view"
 )
@@ -33,6 +34,23 @@ type route struct {
 }
 
 func (s *Server) apiRoutes() []route {
+	rs := s.readRoutes()
+	for _, wr := range s.writeRoutes() {
+		rs = append(rs, route{wr.pattern, s.writeHandler(wr)})
+	}
+	return rs
+}
+
+// writeRoutes is every route that changes something.
+func (s *Server) writeRoutes() []writeRoute {
+	var all []writeRoute
+	all = append(all, s.hostRoutes()...)
+	all = append(all, s.certRoutes()...)
+	all = append(all, s.resourceRoutes()...)
+	return all
+}
+
+func (s *Server) readRoutes() []route {
 	return []route{
 		{"GET /api/v1/hosts", s.getHosts},
 		{"GET /api/v1/hosts/{name}", s.getHost},
@@ -70,13 +88,11 @@ func (s *Server) backend(w http.ResponseWriter) *Backend {
 // own, which already say what is wrong in plain words; nothing here adds a
 // path or a stack.
 func fail(w http.ResponseWriter, err error) {
-	var busy interface{ Busy() bool }
-	switch {
-	case errors.As(err, &busy) && busy.Busy():
+	if errors.Is(err, lock.ErrBusy) {
 		writeErr(w, http.StatusConflict, "Another change is in progress. Try again in a moment.")
-	default:
-		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
 	}
+	writeErr(w, http.StatusInternalServerError, err.Error())
 }
 
 func (s *Server) listOf(f func(*Backend) (any, error)) http.HandlerFunc {

@@ -34,7 +34,7 @@ func addHost(t *testing.T, b *Backend, name string) {
 
 func getPaths(s *Server) []string {
 	var out []string
-	for _, r := range s.apiRoutes() {
+	for _, r := range s.readRoutes() {
 		p := strings.TrimPrefix(r.pattern, "GET ")
 		p = strings.NewReplacer("{name}", "example.com", "{hash}", "abcdef1").Replace(p)
 		out = append(out, p)
@@ -50,25 +50,6 @@ func TestEveryAPIRouteNeedsASession(t *testing.T) {
 		}
 		if w := e.do("GET", p, nil, opts{cookie: "not-a-real-token"}); w.Code != 401 {
 			t.Errorf("%s with a bad token: %d, want 401", p, w.Code)
-		}
-	}
-}
-
-func TestEveryAPIRouteIsReadOnly(t *testing.T) {
-	e, _ := apiEnv(t)
-	for _, r := range e.s.apiRoutes() {
-		if !strings.HasPrefix(r.pattern, "GET ") {
-			t.Errorf("%s: phase 5 routes are read-only", r.pattern)
-		}
-	}
-	// and a write to any of them is refused by the mux, even for an admin
-	tok := e.loginOK("alice", opts{})
-	for _, p := range getPaths(e.s) {
-		for _, m := range []string{"POST", "PUT", "PATCH", "DELETE"} {
-			w := e.do(m, p, map[string]string{}, opts{cookie: tok})
-			if w.Code == 200 || w.Code == 204 {
-				t.Errorf("%s %s answered %d", m, p, w.Code)
-			}
 		}
 	}
 }

@@ -90,6 +90,7 @@ Common `host add` / `host set` flags:
 | `cert list [--letsencrypt DIR\|none]` | Certificates and their expiry, certbot's included |
 | ✎ `cert renew <name> [--force]` | Renew a certbot certificate (skipped unless due, or `--force`) |
 | ✎ `cert wildcard <domain> [--email ADDR] [--renew]` | Issue or renew a wildcard certificate (Cloudflare DNS); the API token is read from standard input |
+| ✎ `cert delete <name> --yes` | Delete one of GoNix's certificate folders (refused while a host uses it; certbot's own certificates are never touched) |
 | `nginx status\|test\|reload` | Service control |
 | `exporter enable\|disable\|start\|stop\|restart\|uninstall` | Run the Prometheus exporter as a systemd service |
 | `exporter status` | Service state and settings |

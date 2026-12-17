@@ -6,6 +6,8 @@ export class ApiError extends Error {
     public status: number,
     message: string,
     public retryAfter = 0,
+    /** The server undid the change (nginx -t said no). */
+    public rolledBack = false,
   ) {
     super(message)
   }
@@ -41,18 +43,30 @@ async function request<T>(method: string, path: string, body?: unknown, opts: { 
   }
   if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T
   let message = res.statusText
+  let rolledBack = false
   try {
     const data = await res.json()
     message = data.message || data.error || message
+    rolledBack = data.rolled_back === true
   } catch {
     /* not JSON */
   }
   if (res.status === 401 && !opts.quiet401) listeners.unauthorized.forEach((f) => f())
   if (res.status === 503) listeners.closed.forEach((f) => f())
-  throw new ApiError(res.status, message, Number(res.headers.get("Retry-After") || 0))
+  throw new ApiError(res.status, message, Number(res.headers.get("Retry-After") || 0), rolledBack)
 }
 
 import type * as T from "@/api/schema"
+
+export type Method = "POST" | "PUT" | "PATCH" | "DELETE"
+
+/**
+ * Change something. With dryRun the server only says what it would do (the
+ * answer has `changes`) and writes nothing; the same call without it applies.
+ */
+export function write(method: Method, path: string, body?: unknown, dryRun = false): Promise<T.WriteAnswer> {
+  return request<T.WriteAnswer>(method, path + (dryRun ? "?dry_run=1" : ""), body === undefined ? undefined : body)
+}
 
 export const api = {
   hosts: () => request<T.Host[]>("GET", "/hosts"),

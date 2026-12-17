@@ -141,7 +141,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	addHost(t, b, "example.com")
 	tok := e.loginOK("alice", opts{})
 	s := loadSpec(t)
-	for _, r := range e.s.apiRoutes() {
+	for _, r := range e.s.readRoutes() {
 		pattern := strings.TrimPrefix(r.pattern, "GET ")
 		if strings.HasSuffix(pattern, "/logs/stream") || strings.Contains(pattern, "{hash}") {
 			continue

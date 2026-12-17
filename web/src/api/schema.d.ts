@@ -236,6 +236,29 @@ export type HostLogs = {
   lines: string[]
 }
 
+export type WriteAnswer = {
+  ok: boolean
+  message?: string
+  warnings?: string[]
+  output?: string
+  rolled_back?: boolean
+  dry_run?: boolean
+  changes?: PlannedChange[]
+}
+
+export type PlannedChange = {
+  path?: string
+  action: "create" | "modify" | "remove" | "note"
+  note?: string
+  diff?: string
+  content?: string
+}
+
+export type WriteFailed = {
+  error: string
+  rolled_back?: boolean
+}
+
 /** Every GET route and the type of its answer. */
 export interface Routes {
   "/auth/me": Me

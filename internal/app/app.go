@@ -209,3 +209,18 @@ func ResolveHostNaming(cfg *config.Config) nginx.HostNaming {
 	}
 	return nginx.ResolveNaming(cfg.Nginx.ConfigDir, cfg.Nginx.ConfigFile, cfg.Nginx.SitesEnabled, override)
 }
+
+// HostsUsingCertificate returns the hosts whose SSL certificate is certPath.
+func (s *Services) HostsUsingCertificate(certPath string) []string {
+	list, err := s.Manager.ListHosts()
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, h := range list {
+		if h.SSL.CertFile == certPath {
+			out = append(out, h.ServerName)
+		}
+	}
+	return out
+}

@@ -12,6 +12,7 @@ import (
 
 func init() {
 	register(
+		command{path: "cert delete", args: "<name> --yes", summary: "Delete a certificate folder of GoNix (refused while a host uses it)", write: true, run: certDelete},
 		command{path: "cert renew", args: "<name> [--force]", summary: "Renew a certbot (Let's Encrypt) certificate", write: true, run: certRenew},
 		command{path: "cert wildcard", args: "<domain> [--email ADDR] [--renew]   (Cloudflare API token on stdin)",
 			summary: "Issue or renew a wildcard certificate with the Cloudflare DNS challenge", write: true, run: certWildcard},
@@ -88,4 +89,25 @@ func certWildcard(e *env, args []string) error {
 		return err
 	}
 	return e.done("Wildcard certificate for " + domain + " is ready.")
+}
+
+func certDelete(e *env, args []string) error {
+	pos, err := parseFlags(flag.NewFlagSet("cert delete", flag.ContinueOnError), args)
+	if err != nil {
+		return err
+	}
+	if err := exactArgs(pos, 1); err != nil {
+		return err
+	}
+	if err := e.confirm("deleting certificate " + pos[0]); err != nil {
+		return err
+	}
+	if e.DryRun {
+		e.plan.RecordNote("delete certificate folder " + pos[0])
+		return e.done("")
+	}
+	if err := e.svc.CertOps.Delete(context.Background(), pos[0], e.svc.HostsUsingCertificate); err != nil {
+		return err
+	}
+	return e.done("Certificate " + pos[0] + " deleted.")
 }

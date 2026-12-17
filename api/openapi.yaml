@@ -1,15 +1,20 @@
+# The panel API. Read routes are described in full; write routes take a JSON
+# object whose fields are documented in docs/content/en/docs/web-panel.md.
 openapi: 3.0.3
 info:
   title: GoNix web panel API
   version: 1.0.0
-  description: |
-    The panel's HTTP API. Every route except login needs a session cookie.
+  description: 'The panel''s HTTP API. Every route except login needs a session cookie.
+
     Every write needs the `X-GoNix-Request: 1` header and a same-origin
+
     `Origin`. A viewer account is refused on every write (403).
+
+    '
 servers:
-  - url: /api/v1
+- url: /api/v1
 security:
-  - session: []
+- session: []
 components:
   securitySchemes:
     session:
@@ -19,280 +24,642 @@ components:
   responses:
     Unauthorized:
       description: Not signed in, or the session ended.
-      content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
     Closed:
       description: The panel is closed.
-      content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
     NotFound:
       description: No such item.
-      content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
   schemas:
     ErrorBody:
       type: object
-      required: [error]
+      required:
+      - error
       properties:
-        error: { type: string }
-        message: { type: string }
+        error:
+          type: string
+        message:
+          type: string
     Ok:
       type: object
-      required: [ok]
+      required:
+      - ok
       properties:
-        ok: { type: boolean }
+        ok:
+          type: boolean
     Me:
       type: object
-      required: [username, role, expires_at, server_time, seconds_left, must_change_password]
+      required:
+      - username
+      - role
+      - expires_at
+      - server_time
+      - seconds_left
+      - must_change_password
       properties:
-        username: { type: string }
-        role: { type: string, enum: [admin, viewer] }
-        expires_at: { type: string }
-        server_time: { type: string }
-        seconds_left: { type: integer }
-        must_change_password: { type: boolean }
+        username:
+          type: string
+        role:
+          type: string
+          enum:
+          - admin
+          - viewer
+        expires_at:
+          type: string
+        server_time:
+          type: string
+        seconds_left:
+          type: integer
+        must_change_password:
+          type: boolean
     Redirect:
       type: object
-      required: [target, code, preserve_path]
+      required:
+      - target
+      - code
+      - preserve_path
       properties:
-        target: { type: string }
-        code: { type: integer }
-        preserve_path: { type: boolean }
+        target:
+          type: string
+        code:
+          type: integer
+        preserve_path:
+          type: boolean
     SSL:
       type: object
-      required: [certificate, key, http2, http3, force_https]
+      required:
+      - certificate
+      - key
+      - http2
+      - http3
+      - force_https
       properties:
-        certificate: { type: string }
-        key: { type: string, description: "The path of the key file, never its content." }
-        http2: { type: boolean }
-        http3: { type: boolean }
-        force_https: { type: boolean }
+        certificate:
+          type: string
+        key:
+          type: string
+          description: The path of the key file, never its content.
+        http2:
+          type: boolean
+        http3:
+          type: boolean
+        force_https:
+          type: boolean
     Proxy:
       type: object
-      required: [websocket]
+      required:
+      - websocket
       properties:
-        upstream: { type: string }
-        group: { type: string }
-        websocket: { type: boolean }
-        connect_timeout: { type: string }
-        read_timeout: { type: string }
-        send_timeout: { type: string }
-        max_body_size: { type: string }
+        upstream:
+          type: string
+        group:
+          type: string
+        websocket:
+          type: boolean
+        connect_timeout:
+          type: string
+        read_timeout:
+          type: string
+        send_timeout:
+          type: string
+        max_body_size:
+          type: string
     Location:
       type: object
-      required: [path]
+      required:
+      - path
       properties:
-        path: { type: string }
-        custom: { type: string }
-        proxy: { $ref: "#/components/schemas/Proxy" }
-        access_list: { type: string }
-        ip_list: { type: string }
-        rate_limit: { type: string }
+        path:
+          type: string
+        custom:
+          type: string
+        proxy:
+          $ref: '#/components/schemas/Proxy'
+        access_list:
+          type: string
+        ip_list:
+          type: string
+        rate_limit:
+          type: string
     Certbot:
       type: object
-      required: [name, renewal_file]
+      required:
+      - name
+      - renewal_file
       properties:
-        name: { type: string }
-        renewal_file: { type: string }
-        authenticator: { type: string }
-        installer: { type: string }
-        notes: { type: array, items: { type: string } }
+        name:
+          type: string
+        renewal_file:
+          type: string
+        authenticator:
+          type: string
+        installer:
+          type: string
+        notes:
+          type: array
+          items:
+            type: string
     Host:
       type: object
-      required: [name, file, managed, enabled, maintenance, access_log, error_log]
+      required:
+      - name
+      - file
+      - managed
+      - enabled
+      - maintenance
+      - access_log
+      - error_log
       properties:
-        name: { type: string }
-        file: { type: string }
-        aliases: { type: array, items: { type: string } }
-        managed: { type: boolean }
-        enabled: { type: boolean }
-        mode: { type: string }
-        root: { type: string }
-        redirect: { $ref: "#/components/schemas/Redirect" }
-        ssl: { $ref: "#/components/schemas/SSL" }
-        locations: { type: array, items: { $ref: "#/components/schemas/Location" } }
-        access_list: { type: string }
-        ip_list: { type: string }
-        satisfy_any: { type: boolean }
-        rate_limit: { type: string }
-        country_list: { type: string }
-        error_pages: { type: string }
-        presets: { type: array, items: { type: string } }
-        maintenance: { type: boolean }
-        access_log: { type: boolean }
-        error_log: { type: boolean }
-        broken_symlink: { type: boolean }
-        adopted: { type: boolean }
-        adopt_error: { type: string }
-        certbot: { $ref: "#/components/schemas/Certbot" }
+        name:
+          type: string
+        file:
+          type: string
+        aliases:
+          type: array
+          items:
+            type: string
+        managed:
+          type: boolean
+        enabled:
+          type: boolean
+        mode:
+          type: string
+        root:
+          type: string
+        redirect:
+          $ref: '#/components/schemas/Redirect'
+        ssl:
+          $ref: '#/components/schemas/SSL'
+        locations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Location'
+        access_list:
+          type: string
+        ip_list:
+          type: string
+        satisfy_any:
+          type: boolean
+        rate_limit:
+          type: string
+        country_list:
+          type: string
+        error_pages:
+          type: string
+        presets:
+          type: array
+          items:
+            type: string
+        maintenance:
+          type: boolean
+        access_log:
+          type: boolean
+        error_log:
+          type: boolean
+        broken_symlink:
+          type: boolean
+        adopted:
+          type: boolean
+        adopt_error:
+          type: string
+        certbot:
+          $ref: '#/components/schemas/Certbot'
     HostConfig:
       type: object
-      required: [file, content]
+      required:
+      - file
+      - content
       properties:
-        file: { type: string }
-        content: { type: string }
+        file:
+          type: string
+        content:
+          type: string
     Certificate:
       type: object
-      required: [name, status, not_after, remaining, names, issuer, key_type, key_matches, source, path]
+      required:
+      - name
+      - status
+      - not_after
+      - remaining
+      - names
+      - issuer
+      - key_type
+      - key_matches
+      - source
+      - path
       properties:
-        name: { type: string }
-        status: { type: string }
-        not_after: { type: string }
-        remaining: { type: string }
-        names: { type: array, items: { type: string } }
-        issuer: { type: string }
-        key_type: { type: string }
-        key_matches: { type: boolean }
-        error: { type: string }
-        source: { type: string }
-        path: { type: string }
+        name:
+          type: string
+        status:
+          type: string
+        not_after:
+          type: string
+        remaining:
+          type: string
+        names:
+          type: array
+          items:
+            type: string
+        issuer:
+          type: string
+        key_type:
+          type: string
+        key_matches:
+          type: boolean
+        error:
+          type: string
+        source:
+          type: string
+        path:
+          type: string
     AccessList:
       type: object
-      required: [name, users]
+      required:
+      - name
+      - users
       properties:
-        name: { type: string }
-        users: { type: array, items: { type: string } }
+        name:
+          type: string
+        users:
+          type: array
+          items:
+            type: string
     IPList:
       type: object
-      required: [name, mode, entries, used_by]
+      required:
+      - name
+      - mode
+      - entries
+      - used_by
       properties:
-        name: { type: string }
-        mode: { type: string }
-        entries: { type: array, items: { type: string } }
-        used_by: { type: array, items: { type: string } }
+        name:
+          type: string
+        mode:
+          type: string
+        entries:
+          type: array
+          items:
+            type: string
+        used_by:
+          type: array
+          items:
+            type: string
     CountryList:
       type: object
-      required: [name, mode, countries, used_by]
+      required:
+      - name
+      - mode
+      - countries
+      - used_by
       properties:
-        name: { type: string }
-        mode: { type: string }
-        countries: { type: array, items: { type: string } }
-        used_by: { type: array, items: { type: string } }
+        name:
+          type: string
+        mode:
+          type: string
+        countries:
+          type: array
+          items:
+            type: string
+        used_by:
+          type: array
+          items:
+            type: string
     Countries:
       type: object
-      required: [geoip_ready, lists]
+      required:
+      - geoip_ready
+      - lists
       properties:
-        geoip_ready: { type: boolean }
-        database: { type: string }
-        lists: { type: array, items: { $ref: "#/components/schemas/CountryList" } }
+        geoip_ready:
+          type: boolean
+        database:
+          type: string
+        lists:
+          type: array
+          items:
+            $ref: '#/components/schemas/CountryList'
     RateLimit:
       type: object
-      required: [Name, Rate, Per, Burst, NoDelay, Conn, description, used_by]
+      required:
+      - Name
+      - Rate
+      - Per
+      - Burst
+      - NoDelay
+      - Conn
+      - description
+      - used_by
       properties:
-        Name: { type: string }
-        Rate: { type: integer }
-        Per: { type: string }
-        Burst: { type: integer }
-        NoDelay: { type: boolean }
-        Conn: { type: integer }
-        description: { type: string }
-        used_by: { type: array, items: { type: string } }
+        Name:
+          type: string
+        Rate:
+          type: integer
+        Per:
+          type: string
+        Burst:
+          type: integer
+        NoDelay:
+          type: boolean
+        Conn:
+          type: integer
+        description:
+          type: string
+        used_by:
+          type: array
+          items:
+            type: string
     UpstreamGroup:
       type: object
-      required: [name, method, servers, max_fails, fail_timeout, used_by]
+      required:
+      - name
+      - method
+      - servers
+      - max_fails
+      - fail_timeout
+      - used_by
       properties:
-        name: { type: string }
-        method: { type: string }
-        servers: { type: string }
-        max_fails: { type: integer }
-        fail_timeout: { type: string }
-        used_by: { type: array, items: { type: string } }
+        name:
+          type: string
+        method:
+          type: string
+        servers:
+          type: string
+        max_fails:
+          type: integer
+        fail_timeout:
+          type: string
+        used_by:
+          type: array
+          items:
+            type: string
     StreamProxy:
       type: object
-      required: [name, protocol, port, backend, enabled]
+      required:
+      - name
+      - protocol
+      - port
+      - backend
+      - enabled
       properties:
-        name: { type: string }
-        protocol: { type: string }
-        port: { type: integer }
-        backend: { type: string }
-        ip_list: { type: string }
-        enabled: { type: boolean }
+        name:
+          type: string
+        protocol:
+          type: string
+        port:
+          type: integer
+        backend:
+          type: string
+        ip_list:
+          type: string
+        enabled:
+          type: boolean
     Streams:
       type: object
-      required: [ready, proxies]
+      required:
+      - ready
+      - proxies
       properties:
-        ready: { type: boolean }
-        setup: { type: string }
-        proxies: { type: array, items: { $ref: "#/components/schemas/StreamProxy" } }
+        ready:
+          type: boolean
+        setup:
+          type: string
+        proxies:
+          type: array
+          items:
+            $ref: '#/components/schemas/StreamProxy'
     ErrorPages:
       type: object
-      required: [name, directory, codes]
+      required:
+      - name
+      - directory
+      - codes
       properties:
-        name: { type: string }
-        directory: { type: string }
-        codes: { type: array, items: { type: integer } }
-        template: { type: string }
+        name:
+          type: string
+        directory:
+          type: string
+        codes:
+          type: array
+          items:
+            type: integer
+        template:
+          type: string
     RealIP:
       type: object
-      required: [enabled, cloudflare, header, proxies]
+      required:
+      - enabled
+      - cloudflare
+      - header
+      - proxies
       properties:
-        enabled: { type: boolean }
-        cloudflare: { type: boolean }
-        header: { type: string }
-        proxies: { type: array, items: { type: string } }
+        enabled:
+          type: boolean
+        cloudflare:
+          type: boolean
+        header:
+          type: string
+        proxies:
+          type: array
+          items:
+            type: string
     Finding:
       type: object
-      required: [severity, target, message]
+      required:
+      - severity
+      - target
+      - message
       properties:
-        severity: { type: string, enum: [error, warn, info] }
-        target: { type: string }
-        message: { type: string }
+        severity:
+          type: string
+          enum:
+          - error
+          - warn
+          - info
+        target:
+          type: string
+        message:
+          type: string
     Check:
       type: object
-      required: [findings, nginx_ok, nginx_test]
+      required:
+      - findings
+      - nginx_ok
+      - nginx_test
       properties:
-        findings: { type: array, items: { $ref: "#/components/schemas/Finding" } }
-        nginx_ok: { type: boolean }
-        nginx_test: { type: string }
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Finding'
+        nginx_ok:
+          type: boolean
+        nginx_test:
+          type: string
     Commit:
       type: object
-      required: [hash, time, message]
+      required:
+      - hash
+      - time
+      - message
       properties:
-        hash: { type: string }
-        time: { type: string }
-        message: { type: string }
+        hash:
+          type: string
+        time:
+          type: string
+        message:
+          type: string
     History:
       type: object
-      required: [enabled, commits]
+      required:
+      - enabled
+      - commits
       properties:
-        enabled: { type: boolean }
-        commits: { type: array, items: { $ref: "#/components/schemas/Commit" } }
+        enabled:
+          type: boolean
+        commits:
+          type: array
+          items:
+            $ref: '#/components/schemas/Commit'
     CommitDiff:
       type: object
-      required: [hash, diff]
+      required:
+      - hash
+      - diff
       properties:
-        hash: { type: string }
-        diff: { type: string }
+        hash:
+          type: string
+        diff:
+          type: string
     Monitoring:
       type: object
-      required: [unit, installed, running, state, enabled_at_boot, url, settings]
+      required:
+      - unit
+      - installed
+      - running
+      - state
+      - enabled_at_boot
+      - url
+      - settings
       properties:
-        unit: { type: string }
-        installed: { type: boolean }
-        running: { type: boolean }
-        state: { type: string }
-        enabled_at_boot: { type: boolean }
-        url: { type: string }
-        settings: { type: object }
+        unit:
+          type: string
+        installed:
+          type: boolean
+        running:
+          type: boolean
+        state:
+          type: string
+        enabled_at_boot:
+          type: boolean
+        url:
+          type: string
+        settings:
+          type: object
     NginxStatus:
       type: object
-      required: [running, enabled_at_boot, version, http3]
+      required:
+      - running
+      - enabled_at_boot
+      - version
+      - http3
       properties:
-        running: { type: boolean }
-        enabled_at_boot: { type: boolean }
-        version: { type: string }
-        http3: { type: boolean }
+        running:
+          type: boolean
+        enabled_at_boot:
+          type: boolean
+        version:
+          type: string
+        http3:
+          type: boolean
     Settings:
       type: object
-      required: [nginx, certificates, backup, history, update]
+      required:
+      - nginx
+      - certificates
+      - backup
+      - history
+      - update
       properties:
-        nginx: { type: object }
-        certificates: { type: object }
-        backup: { type: object }
-        history: { type: object }
-        update: { type: object }
+        nginx:
+          type: object
+        certificates:
+          type: object
+        backup:
+          type: object
+        history:
+          type: object
+        update:
+          type: object
     HostLogs:
       type: object
-      required: [lines]
+      required:
+      - lines
       properties:
-        lines: { type: array, items: { type: string } }
+        lines:
+          type: array
+          items:
+            type: string
+    WriteAnswer:
+      type: object
+      required:
+      - ok
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        output:
+          type: string
+        rolled_back:
+          type: boolean
+        dry_run:
+          type: boolean
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlannedChange'
+    PlannedChange:
+      type: object
+      required:
+      - action
+      properties:
+        path:
+          type: string
+        action:
+          type: string
+          enum:
+          - create
+          - modify
+          - remove
+          - note
+        note:
+          type: string
+        diff:
+          type: string
+        content:
+          type: string
+    WriteFailed:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: string
+        rolled_back:
+          type: boolean
 paths:
   /auth/login:
     post:
@@ -304,27 +671,60 @@ paths:
           application/json:
             schema:
               type: object
-              required: [username, password, code]
+              required:
+              - username
+              - password
+              - code
               properties:
-                username: { type: string }
-                password: { type: string }
-                code: { type: string }
+                username:
+                  type: string
+                password:
+                  type: string
+                code:
+                  type: string
       responses:
-        "200": { description: Signed in, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
-        "401": { description: "Invalid username, password or code.", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
-        "429": { description: Too many attempts, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          description: Invalid username, password or code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '429':
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
   /auth/logout:
     post:
       summary: End this session
       responses:
-        "200": { description: Done, content: { application/json: { schema: { $ref: "#/components/schemas/Ok" } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /auth/me:
     get:
       summary: Who is signed in and how long the session lasts
       responses:
-        "200": { description: The session, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: The session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /auth/password:
     post:
       summary: Change your own password
@@ -334,148 +734,1371 @@ paths:
           application/json:
             schema:
               type: object
-              required: [current_password, code, new_password]
+              required:
+              - current_password
+              - code
+              - new_password
               properties:
-                current_password: { type: string }
-                code: { type: string }
-                new_password: { type: string }
+                current_password:
+                  type: string
+                code:
+                  type: string
+                new_password:
+                  type: string
       responses:
-        "200": { description: Changed, content: { application/json: { schema: { $ref: "#/components/schemas/Ok" } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /hosts:
     get:
       summary: Every host
       responses:
-        "200": { description: Hosts, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Host" } } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Hosts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Host'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      summary: Create a host
+      parameters:
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': &id001
+          description: Done, or the plan when dry_run=1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WriteAnswer'
+        '400': &id002
+          description: Something in the request is wrong; the message says what
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '401': &id003
+          $ref: '#/components/responses/Unauthorized'
+        '403': &id004
+          description: A viewer, a missing header, or the panel's own host
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409': &id005
+          description: Another change is in progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422': &id006
+          description: nginx refused the change; it was rolled back
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WriteFailed'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
   /hosts/{name}:
     get:
       summary: One host, by domain or file name
-      parameters: [{ name: name, in: path, required: true, schema: { type: string } }]
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
       responses:
-        "200": { description: The host, content: { application/json: { schema: { $ref: "#/components/schemas/Host" } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        '200':
+          description: The host
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Host'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      summary: Change a host
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    delete:
+      summary: Delete a host (a backup is kept)
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
   /hosts/{name}/config:
     get:
       summary: The host's configuration file, as written
-      parameters: [{ name: name, in: path, required: true, schema: { type: string } }]
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
       responses:
-        "200": { description: The file, content: { application/json: { schema: { $ref: "#/components/schemas/HostConfig" } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        '200':
+          description: The file
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostConfig'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /hosts/{name}/logs:
     get:
       summary: The last lines of a host's access or error log
       parameters:
-        - { name: name, in: path, required: true, schema: { type: string } }
-        - { name: lines, in: query, schema: { type: integer, minimum: 1, maximum: 1000 } }
-        - { name: kind, in: query, schema: { type: string, enum: [access, error] } }
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: lines
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+      - name: kind
+        in: query
+        schema:
+          type: string
+          enum:
+          - access
+          - error
       responses:
-        "200": { description: Lines, content: { application/json: { schema: { $ref: "#/components/schemas/HostLogs" } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        '200':
+          description: Lines
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostLogs'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /certificates:
     get:
       summary: Certificates and their expiry (never a private key)
       responses:
-        "200": { description: Certificates, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Certificate" } } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Certificates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Certificate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /access-lists:
     get:
       summary: Basic-auth lists (user names only)
       responses:
-        "200": { description: Lists, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/AccessList" } } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Lists
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccessList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      summary: Create an access list
+      parameters:
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
   /ip-lists:
     get:
       summary: IP allow and block lists
       responses:
-        "200": { description: Lists, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/IPList" } } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Lists
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IPList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      summary: Create an IP list
+      parameters:
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
   /country-lists:
     get:
       summary: Country lists and whether GeoIP is ready
       responses:
-        "200": { description: Lists, content: { application/json: { schema: { $ref: "#/components/schemas/Countries" } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Lists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Countries'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      summary: Create a country list
+      parameters:
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
   /rate-limits:
     get:
       summary: Rate limits
       responses:
-        "200": { description: Limits, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/RateLimit" } } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Limits
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RateLimit'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      summary: Create a rate limit
+      parameters:
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
   /upstreams:
     get:
       summary: Upstream groups
       responses:
-        "200": { description: Groups, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/UpstreamGroup" } } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Groups
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UpstreamGroup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      summary: Create an upstream group
+      parameters:
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
   /streams:
     get:
       summary: TCP and UDP stream proxies
       responses:
-        "200": { description: Proxies, content: { application/json: { schema: { $ref: "#/components/schemas/Streams" } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Proxies
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Streams'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      summary: Create a stream proxy
+      parameters:
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
   /error-pages:
     get:
       summary: Error page sets
       responses:
-        "200": { description: Sets, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ErrorPages" } } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Sets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ErrorPages'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      summary: Create an error pages set
+      parameters:
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
   /real-ip:
     get:
       summary: Real client IP handling
       responses:
-        "200": { description: Settings, content: { application/json: { schema: { $ref: "#/components/schemas/RealIP" } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RealIP'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      summary: Save real client IP settings
+      parameters:
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    delete:
+      summary: Turn real client IP handling off
+      parameters:
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
   /check:
     get:
       summary: Config check, and the result of nginx -t
-      parameters: [{ name: upstreams, in: query, description: "0 skips dialing upstreams", schema: { type: string } }]
+      parameters:
+      - name: upstreams
+        in: query
+        description: 0 skips dialing upstreams
+        schema:
+          type: string
       responses:
-        "200": { description: Findings, content: { application/json: { schema: { $ref: "#/components/schemas/Check" } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Findings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Check'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /history:
     get:
       summary: Configuration history
-      parameters: [{ name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }]
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
       responses:
-        "200": { description: Commits, content: { application/json: { schema: { $ref: "#/components/schemas/History" } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Commits
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/History'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /history/{hash}:
     get:
       summary: The diff of one change
-      parameters: [{ name: hash, in: path, required: true, schema: { type: string } }]
+      parameters:
+      - name: hash
+        in: path
+        required: true
+        schema:
+          type: string
       responses:
-        "200": { description: The diff, content: { application/json: { schema: { $ref: "#/components/schemas/CommitDiff" } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        '200':
+          description: The diff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommitDiff'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /monitoring:
     get:
       summary: The Prometheus exporter
       responses:
-        "200": { description: Status, content: { application/json: { schema: { $ref: "#/components/schemas/Monitoring" } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Monitoring'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /nginx:
     get:
       summary: Nginx service status
       responses:
-        "200": { description: Status, content: { application/json: { schema: { $ref: "#/components/schemas/NginxStatus" } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NginxStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /settings:
     get:
       summary: How GoNix is set up (the web panel's own settings are not shown)
       responses:
-        "200": { description: Settings, content: { application/json: { schema: { $ref: "#/components/schemas/Settings" } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /logs/stream:
     get:
       summary: New log lines as Server-Sent Events (ends with the session)
       parameters:
-        - { name: host, in: query, required: true, schema: { type: string } }
-        - { name: kind, in: query, schema: { type: string, enum: [access, error] } }
+      - name: host
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: kind
+        in: query
+        schema:
+          type: string
+          enum:
+          - access
+          - error
       responses:
-        "200": { description: An event stream, content: { text/event-stream: { schema: { type: string } } } }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        '200':
+          description: An event stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /hosts/{name}/enable:
+    post:
+      summary: Enable a host
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+  /hosts/{name}/disable:
+    post:
+      summary: Disable a host
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+  /hosts/{name}/locations:
+    post:
+      summary: Add a reverse-proxy location
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    delete:
+      summary: Remove a location
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+  /hosts/{name}/maintenance:
+    put:
+      summary: Turn maintenance mode on or off
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+  /certificates/{name}/renew:
+    post:
+      summary: Renew a certbot certificate
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /certificates/wildcard:
+    post:
+      summary: Issue or renew a wildcard certificate (Cloudflare DNS)
+      parameters:
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+  /certificates/{name}:
+    delete:
+      summary: Delete a GoNix certificate folder
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+  /access-lists/{name}:
+    delete:
+      summary: Delete an access list
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+  /access-lists/{name}/users:
+    post:
+      summary: Add a user
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+  /access-lists/{name}/users/{user}:
+    put:
+      summary: Change a user's password
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: user
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    delete:
+      summary: Remove a user
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: user
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+  /ip-lists/{name}:
+    put:
+      summary: Replace an IP list
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    delete:
+      summary: Delete an IP list
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+  /country-lists/setup:
+    post:
+      summary: Set up GeoIP lookups
+      parameters:
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+  /country-lists/{name}:
+    put:
+      summary: Replace a country list
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    delete:
+      summary: Delete a country list
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+  /rate-limits/{name}:
+    put:
+      summary: Replace a rate limit
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    delete:
+      summary: Delete a rate limit
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+  /upstreams/{name}:
+    put:
+      summary: Replace an upstream group
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    delete:
+      summary: Delete an upstream group
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+  /streams/setup:
+    post:
+      summary: Set up stream support
+      parameters:
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+  /streams/{name}:
+    put:
+      summary: Replace a stream proxy
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    delete:
+      summary: Delete a stream proxy
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+  /streams/{name}/enable:
+    post:
+      summary: Enable a stream proxy
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+  /streams/{name}/disable:
+    post:
+      summary: Disable a stream proxy
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+  /error-pages/{name}:
+    put:
+      summary: Replace an error pages set
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+    delete:
+      summary: Delete an error pages set
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id001
+        '400': *id002
+        '401': *id003
+        '403': *id004
+        '409': *id005
+        '422': *id006

@@ -4,6 +4,7 @@ import { useRouter } from "vue-router"
 
 import { api } from "@/api/client"
 import Badge from "@/components/Badge.vue"
+import WriteButton from "@/components/WriteButton.vue"
 import PageHeader from "@/components/PageHeader.vue"
 import PageState from "@/components/PageState.vue"
 import Table from "@/components/Table.vue"
@@ -22,7 +23,9 @@ const rows = computed(() =>
 
 <template>
   <AppShell>
-    <PageHeader title="Hosts" subtitle="Every site nginx serves, managed by GoNix or not." />
+    <PageHeader title="Hosts" subtitle="Every site nginx serves, managed by GoNix or not.">
+      <template #actions><WriteButton @click="router.push('/hosts/new')">Add host</WriteButton></template>
+    </PageHeader>
     <input v-model="q" type="search" placeholder="Search by name" aria-label="Search hosts"
       class="mb-4 h-10 w-72 rounded-input border border-border-input bg-surface px-3 text-[14px] text-text" />
     <PageState :loading="loading" :error="error" :empty="!rows.length" empty-text="No hosts match." @retry="reload">

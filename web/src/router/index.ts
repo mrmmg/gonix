@@ -12,6 +12,7 @@ export const router = createRouter({
     { path: "/change-password", name: "change-password", component: () => import("@/pages/ChangePasswordPage.vue") },
     { path: "/", name: "dashboard", component: () => import("@/pages/HomePage.vue") },
     { path: "/hosts", name: "hosts", component: () => import("@/pages/HostsPage.vue") },
+    { path: "/hosts/new", name: "host-new", component: () => import("@/pages/AddHostPage.vue") },
     { path: "/hosts/:name", name: "host", component: () => import("@/pages/HostDetailPage.vue") },
     { path: "/certificates", name: "certificates", component: () => import("@/pages/CertificatesPage.vue") },
     { path: "/access-lists", component: () => import("@/pages/ListsPage.vue"), meta: { list: "access-lists" } },

@@ -3,8 +3,16 @@
 import { computed } from "vue"
 import { useRoute } from "vue-router"
 
+import { ref } from "vue"
+
 import { api } from "@/api/client"
+import ActionDialog from "@/components/ActionDialog.vue"
 import Badge from "@/components/Badge.vue"
+import Button from "@/components/Button.vue"
+import ResourceForm from "@/components/ResourceForm.vue"
+import WriteButton from "@/components/WriteButton.vue"
+import { resources } from "@/lib/resources"
+import { useSession } from "@/stores/session"
 import Callout from "@/components/Callout.vue"
 import Chips from "@/components/Chips.vue"
 import PageHeader from "@/components/PageHeader.vue"
@@ -42,15 +50,50 @@ const def = computed(() => defs[String(route.meta.list)])
 const { data, loading, error, reload } = useLoad(() => def.value.load())
 const rows = computed(() => (data.value ? def.value.pick(data.value as never) : []).map((r, i) => ({ ...r, id: String(r.name ?? r.Name ?? i) })))
 const note = computed(() => (data.value && def.value.note ? def.value.note(data.value as never) : ""))
+const session = useSession()
+const res = computed(() => resources[String(route.meta.list)])
+const notice = ref("")
+
+// One dialog for create, edit and delete.
+const dialog = ref(false)
+const mode = ref<"create" | "edit" | "delete">("create")
+const target = ref("")
+const form = ref<Record<string, string | number | boolean>>({})
+
+function blank(): Record<string, string | number | boolean> {
+  return Object.fromEntries(res.value.fields.map((f) => [f.key, f.default ?? (f.kind === "bool" ? false : f.kind === "number" ? 0 : "")]))
+}
+function openCreate() { mode.value = "create"; target.value = ""; form.value = blank(); dialog.value = true }
+function openEdit(row: Record<string, unknown>) {
+  mode.value = "edit"
+  target.value = String(row.id)
+  form.value = { ...blank(), ...(res.value.fromRow ? res.value.fromRow(row) : {}) }
+  dialog.value = true
+}
+function openDelete(row: Record<string, unknown>) { mode.value = "delete"; target.value = String(row.id); dialog.value = true }
+
+const method = computed(() => (mode.value === "create" ? "POST" : mode.value === "edit" ? "PUT" : "DELETE") as "POST" | "PUT" | "DELETE")
+const path = computed(() => res.value.path + (mode.value === "create" ? "" : "/" + encodeURIComponent(target.value)))
+const body = computed(() => (mode.value === "delete" ? undefined : res.value.body(form.value)))
+async function done(message: string) { notice.value = message; await reload() }
 const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : [])
 </script>
 
 <template>
   <AppShell>
-    <PageHeader :title="def.title" :subtitle="def.subtitle" />
+    <PageHeader :title="def.title" :subtitle="def.subtitle">
+      <template v-if="res" #actions><WriteButton @click="openCreate">Add {{ res.noun }}</WriteButton></template>
+    </PageHeader>
+    <Callout v-if="notice" kind="ok" class="mb-4">{{ notice }}</Callout>
     <Callout v-if="note" kind="warn" class="mb-4">{{ note }}</Callout>
     <PageState :loading="loading" :error="error" :empty="!rows.length" @retry="reload">
-      <Table :rows="rows" :columns="def.columns">
+      <Table :rows="rows" :columns="res ? [...def.columns, { key: 'actions', label: '' }] : def.columns">
+        <template v-if="res" #actions="{ row }">
+          <span class="inline-flex gap-2" :title="session.canWrite ? undefined : 'Viewers cannot change settings'">
+            <Button v-if="res.fromRow" variant="secondary" size="sm" :disabled="!session.canWrite" @click="openEdit(row)">Edit</Button>
+            <Button variant="danger-outline" size="sm" :disabled="!session.canWrite" @click="openDelete(row)">Delete</Button>
+          </span>
+        </template>
         <template v-for="c in def.columns" :key="c.key" #[c.key]="{ row, value }">
           <Chips v-if="Array.isArray(value)" :items="asList(value)" />
           <Badge v-else-if="c.key === 'enabled'" :kind="value ? 'ok' : 'neutral'" dot>{{ value ? "Enabled" : "Disabled" }}</Badge>
@@ -58,5 +101,11 @@ const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : [])
         </template>
       </Table>
     </PageState>
+    <ActionDialog v-if="res" v-model:open="dialog" :method="method" :path="path" :body="body"
+      :title="mode === 'create' ? `Add ${res.noun}` : mode === 'edit' ? `Edit ${target}` : `Delete ${target}`"
+      :confirm="mode === 'delete' ? `Delete the ${res.noun} ${target}? A host that still uses it blocks this.` : undefined"
+      :destructive="mode === 'delete'" @done="done">
+      <ResourceForm v-model="form" :fields="res.fields" :creating="mode === 'create'" />
+    </ActionDialog>
   </AppShell>
 </template>

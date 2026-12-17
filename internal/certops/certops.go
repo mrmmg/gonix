@@ -7,6 +7,8 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/mrmmg/gonix/internal/acme"
 	"github.com/mrmmg/gonix/internal/audit"
@@ -124,4 +126,38 @@ func (s *Service) audit(ctx context.Context, action, target string, err error) {
 		res = audit.ResultFailure
 	}
 	_ = s.Audit.Log(audit.NewEntry(ctx, action, target, res, err))
+}
+
+// Delete removes GoNix's own certificate folder name (a directory in CertDir
+// holding fullchain.pem and privkey.pem). It refuses while a host uses it and
+// never touches certbot's live directory, which certbot owns. The delete is
+// audited; nothing about the key's content is read or logged.
+func (s *Service) Delete(ctx context.Context, name string, usedBy func(certPath string) []string) error {
+	if name == "" || strings.ContainsAny(name, "/\\ ") || name == "." || name == ".." {
+		return fmt.Errorf("%q is not a certificate folder name", name)
+	}
+	dir := filepath.Join(s.CertDir, name)
+	if filepath.Dir(dir) != filepath.Clean(s.CertDir) {
+		return fmt.Errorf("%q is not a certificate folder name", name)
+	}
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return fmt.Errorf("no certificate folder named %q", name)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%q is not a certificate folder", name)
+	}
+	if usedBy != nil {
+		if hs := usedBy(filepath.Join(dir, "fullchain.pem")); len(hs) > 0 {
+			return fmt.Errorf("certificate %q is still used by: %s", name, strings.Join(hs, ", "))
+		}
+	}
+	release, err := s.Lock.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	err = os.RemoveAll(dir)
+	s.audit(ctx, "certificate_deleted", name, err)
+	return err
 }

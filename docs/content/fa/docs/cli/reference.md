@@ -89,6 +89,7 @@ weight: 1
 | `cert list [--letsencrypt DIR\|none]` | گواهی‌ها و انقضایشان، به‌همراه گواهی‌های certbot |
 | ✎ `cert renew <name> [--force]` | تمدید گواهی certbot (مگر موعدش رسیده باشد یا `--force`، رد می‌شود) |
 | ✎ `cert wildcard <domain> [--email ADDR] [--renew]` | صدور یا تمدید گواهی wildcard (DNS کلودفلر)؛ توکن API از ورودی استاندارد خوانده می‌شود |
+| ✎ `cert delete <name> --yes` | حذف یک پوشهٔ گواهی GoNix (تا وقتی میزبانی از آن استفاده می‌کند رد می‌شود؛ گواهی‌های خود certbot هرگز دست نمی‌خورند) |
 | `nginx status\|test\|reload` | کنترل سرویس |
 
 ## تاریخچه و جابه‌جایی
