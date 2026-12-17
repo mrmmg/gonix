@@ -319,20 +319,29 @@ Only login and logout endpoints. No feature endpoints yet.
 
 Rule: every write endpoint uses the safety pipeline, supports dry-run with a diff, is audited with the panel username, and is refused for a viewer. Do one group at a time, each with its own review.
 
-- [ ] 6a Hosts: add-host wizard (5 steps with Review diff), edit tabs (Proxy, Locations, SSL, Access, Presets), enable/disable, redirect, domain names, maintenance, delete
-- [ ] 6b Certificates: issue, renew, wildcard (DNS), delete
-- [ ] 6c Access Lists and IP Lists
-- [ ] 6d Country Blocking and Real Client IP
-- [ ] 6e Rate Limits and Upstream Groups
-- [ ] 6f Stream Proxies and Error Pages
-- [ ] Concurrency: a second writer gets a clear "busy" error (from the Phase 0 lock)
-- [ ] Destructive actions use a confirm modal and the red outline button
+- [x] 6a Hosts: add-host wizard (5 steps with Review diff), edit tabs (Proxy, Locations, SSL, Access, Presets), enable/disable, redirect, domain names, maintenance, delete
+- [x] 6b Certificates: issue, renew, wildcard (DNS), delete
+- [x] 6c Access Lists and IP Lists
+- [x] 6d Country Blocking and Real Client IP
+- [x] 6e Rate Limits and Upstream Groups
+- [x] 6f Stream Proxies and Error Pages
+- [x] Concurrency: a second writer gets a clear "busy" error (from the Phase 0 lock)
+- [x] Destructive actions use a confirm modal and the red outline button
 
 **Done when (per group)**
-- [ ] Dry-run diff matches what apply writes
-- [ ] A failing `nginx -t` rolls back and the screen shows the error
-- [ ] The audit log shows the panel username, role and IP
-- [ ] A viewer gets 403
+- [x] Dry-run diff matches what apply writes
+- [x] A failing `nginx -t` rolls back and the screen shows the error
+- [x] The audit log shows the panel username, role and IP
+- [x] A viewer gets 403
+
+**Notes (done)**
+- One write path: `writeHandler` in `internal/webpanel/write.go`. A request with `?dry_run=1` runs the same function on `app.Services.WithPlan(plan)` (a copy that records instead of writing), so the dry run and the real run share code and the diff is what apply writes (a test compares them).
+- Status codes: 400 your mistake (message says what to fix), 403 viewer / missing header / the panel's own host, 409 another change in progress (`lock.ErrBusy`), 422 nginx refused and it was rolled back (the answer carries nginx's output).
+- Host forms use `internal/hostedit`, which holds the checks the CLI's `host add/set` make; certificate delete got its CLI command (`cert delete`) in the same change.
+- Secrets: access-list passwords and the Cloudflare token exist only in the request body; tests prove neither reaches an answer, the audit log or an error. The token is scrubbed from errors.
+- Negative controls run: viewer rule removed, dry-run ignored, protected host check removed, rollback status changed, token scrub removed: each fails its test.
+- Checked in a real browser: Review shows the files and diff, Apply writes them, a failing `nginx -t` shows nginx's words and leaves no file, a viewer sees disabled buttons with the hint and gets 403 even for a dry run.
+- Not in the panel by design: `adopt/release`, `host fix-names`, per-location edits beyond add/remove, certbot certificate attach. They stay in the terminal.
 
 ---
 
