@@ -101,28 +101,44 @@ Left open on purpose (decided not to add a CLI before the panel needs it):
 
 ## Phase 1: Auth core (`internal/webauth`)
 
+**Status: done.**
+
 No HTTP in this package.
 
-- [ ] Users file at `/etc/gonix/web/users.yaml`: `0600` root, directory `0700`, atomic write (temp, fsync, rename)
-- [ ] Path overridable for tests; refuse to read a file with loose permissions
-- [ ] Password hashing: argon2id with per-user salt, PHC string
-- [ ] TOTP: RFC 6238, 30 s, 6 digits, accepts a +/-1 step window, `totp_last_step` replay guard
-- [ ] Recovery codes: about 10, single use, stored hashed
-- [ ] `secret.key` creation (32 random bytes, `0600`) and AES-256-GCM for TOTP secrets (`enc:v1:...`)
-- [ ] Roles `admin` and `viewer`; `enabled` flag; `must_change_password`
-- [ ] Username validation (`[a-z0-9._-]`, 3 to 32)
-- [ ] Last-admin protection: cannot remove, disable or demote the last enabled admin
-- [ ] Exclude `/etc/gonix/web/` from backups copied elsewhere, `history.git`, `gonix export` and support bundles
-- [ ] CLI: `gonix web user add|list|show|remove|enable|disable|role|reset-password|reset-2fa|recovery` with `--json`
-- [ ] Passwords are read from a prompt or stdin, never from an argument
-- [ ] `add` prints the TOTP QR in the terminal, the otpauth URI and the recovery codes once
-- [ ] Each change is audited (Linux user, what changed, never secrets)
+- [x] Users file at `/etc/gonix/web/users.yaml`: `0600` root, directory `0700`, atomic write (temp, fsync, rename)
+- [x] Path overridable for tests; refuse to read a file with loose permissions
+- [x] Password hashing: argon2id with per-user salt, PHC string
+- [x] TOTP: RFC 6238, 30 s, 6 digits, accepts a +/-1 step window, `totp_last_step` replay guard
+- [x] Recovery codes: about 10, single use, stored hashed
+- [x] `secret.key` creation (32 random bytes, `0600`) and AES-256-GCM for TOTP secrets (`enc:v1:...`)
+- [x] Roles `admin` and `viewer`; `enabled` flag; `must_change_password`
+- [x] Username validation (`[a-z0-9._-]`, 3 to 32)
+- [x] Last-admin protection: cannot remove, disable or demote the last enabled admin
+- [x] Exclude `/etc/gonix/web/` from backups copied elsewhere, `history.git`, `gonix export` and support bundles
+- [x] CLI: `gonix web user add|list|show|remove|enable|disable|role|reset-password|reset-2fa|recovery` with `--json`
+- [x] Passwords are read from a prompt or stdin, never from an argument
+- [x] `add` prints the TOTP QR in the terminal, the otpauth URI and the recovery codes once
+- [x] Each change is audited (Linux user, what changed, never secrets)
 
 **Done when**
-- [ ] Unit tests pass, including failures: replayed TOTP code, wrong or missing key, tampered ciphertext, removing the last admin, bad username, loose file mode
-- [ ] A test proves a secret never appears in `list`, `show` or `--json` output
-- [ ] A test proves `users.yaml` and `secret.key` are absent from an export and from `history.git`
-- [ ] `make test`, `make lint` pass
+- [x] Unit tests pass, including failures: replayed TOTP code, wrong or missing key, tampered ciphertext, removing the last admin, bad username, loose file mode
+- [x] A test proves a secret never appears in `list`, `show` or `--json` output
+- [x] A test proves `users.yaml` and `secret.key` are absent from an export and from `history.git`
+- [x] `make test`, `make lint` pass
+
+### Notes
+
+- Passwords: minimum 12 characters. A prompt (asked twice) on a terminal, one line on stdin otherwise.
+- The panel opens the store `ReadOnly`. Only two self-service paths still write, both limited to one user's own
+  login state and unable to change the name, role, enabled flag or TOTP secret: login (replay guard, recovery
+  code use, last login) and own-password change. A test proves a read-only store cannot add users or change roles.
+- `webauth.IsSecretPath` is checked by `transfer` (export), `history` (tracked paths) and `backup` (Save), each
+  with a test. Support bundles do not exist yet; they must call it too when added.
+- New dependency: `github.com/skip2/go-qrcode` (QR in the terminal). `charmbracelet/x/term` became a direct dependency (no-echo prompt).
+- `gonix web user ...` runs without building the Nginx services; its audit entries go to the configured audit file
+  with actor `cli` and never contain a secret.
+- Not done here, by design: the TUI Users tab (phase 4) and `gonix web enable` (creates `secret.key` in phase 2/4;
+  `user add` creates it too if missing).
 
 ---
 
