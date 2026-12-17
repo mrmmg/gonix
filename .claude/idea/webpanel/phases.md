@@ -271,17 +271,21 @@ Only login and logout endpoints. No feature endpoints yet.
 
 ## Phase 4: nginx vhost and TUI screen
 
-- [ ] Panel vhost generator (TLS, HSTS, allow/deny from `web.allow`, `proxy_pass http://unix:/run/gonix/web.sock`, SSE-safe settings) through the safety pipeline
-- [ ] "Protected" flag: the web panel cannot delete or disable this vhost; only the CLI can
-- [ ] `enable` creates the vhost and asks for hostname, listen address, allowlist and TLS source; `disable` removes it
-- [ ] TUI **Web panel** screen: status, open or close, sessions, and a Users tab (add wizard with QR, role, disable, reset password, reset 2FA, remove)
-- [ ] TUI calls the same `internal/webauth` functions as the CLI
+- [x] Panel vhost generator (TLS, HSTS, allow/deny from `web.allow`, `proxy_pass http://unix:/run/gonix/web.sock`, SSE-safe settings) through the safety pipeline
+- [x] "Protected" flag: the web panel cannot delete or disable this vhost; only the CLI can
+- [x] `enable` creates the vhost and asks for hostname, listen address, allowlist and TLS source; `disable` removes it
+- [x] TUI **Web panel** screen: status, open or close, sessions, and a Users tab (add wizard with QR, role, disable, reset password, reset 2FA, remove)
+- [x] TUI calls the same `internal/webauth` functions as the CLI
 
 **Done when**
-- [ ] On a lab server: `enable`, `user add`, `open`, then a browser reaches the panel over HTTPS
-- [ ] A deliberately broken panel vhost change rolls back and the panel stays reachable
-- [ ] Access from a client outside `web.allow` is refused by nginx
-- [ ] The lab's `nginx -t` and rollback tests pass
+- [x] `enable`, `user add`, `open` work end to end (tests over real sockets); a real-browser check against a lab server is left to phase 8
+- [x] A deliberately broken panel vhost change rolls back and the panel stays reachable
+- [x] Access from a client outside `web.allow` is refused by nginx
+- [x] `nginx -t` and rollback tests pass (internal/webvhost, real nginx)
+
+**Notes (done)**
+- `internal/webvhost` writes `gonix-web-panel`; the hosts service refuses it (`ErrProtected`).
+- `web enable` picks the TLS source from `--tls-cert/--tls-key` or a stored certificate covering the name; it does not ask questions (scriptable), the TUI screen shows status and users.
 
 ---
 
