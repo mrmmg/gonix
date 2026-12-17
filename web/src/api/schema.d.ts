@@ -229,7 +229,10 @@ export type Settings = {
   certificates: Record<string, unknown>
   backup: Record<string, unknown>
   history: Record<string, unknown>
-  update: Record<string, unknown>
+  update: {
+    check: boolean
+    restart_exporter: boolean
+  }
 }
 
 export type HostLogs = {
@@ -259,6 +262,84 @@ export type WriteFailed = {
   rolled_back?: boolean
 }
 
+export type UpdateInfo = {
+  current: string
+  checking_enabled: boolean
+  latest?: string
+  update_available?: boolean
+  notes?: string
+  url?: string
+  published?: string
+  error?: string
+}
+
+export type PanelStatus = {
+  state: "open" | "closed"
+  always_on: boolean
+  hostname: string
+  listen: string
+  session_minutes: number
+  until?: string
+  sessions: PanelSession[]
+}
+
+export type PanelSession = {
+  user: string
+  role: string
+  ip: string
+  created: string
+  expires: string
+  must_change_password: boolean
+}
+
+export type Account = {
+  username: string
+  role: "admin" | "viewer"
+  enabled: boolean
+  two_factor: boolean
+  recovery_codes_left: number
+  must_change_password: boolean
+  created_at: string
+  last_login_at?: string
+  last_login_ip?: string
+}
+
+export type LabHost = {
+  scenario: string
+  domain: string
+  file: string
+}
+
+export type LabStatus = {
+  enabled: boolean
+  exists: boolean
+  active: boolean
+  dir?: string
+  http_port?: number
+  https_port?: number
+  include?: string
+  hosts: LabHost[]
+}
+
+export type Lab = {
+  lab: LabStatus
+  scenarios: {
+    id: string
+    title: string
+    default_domain: string
+    needs_domain: boolean
+  }[]
+  includes: {
+    id: string
+    title: string
+  }[]
+  defaults: {
+    dir: string
+    http_port: number
+    https_port: number
+  }
+}
+
 /** Every GET route and the type of its answer. */
 export interface Routes {
   "/auth/me": Me
@@ -282,4 +363,9 @@ export interface Routes {
   "/nginx": NginxStatus
   "/settings": Settings
   "/logs/stream": string
+  "/updates": UpdateInfo
+  "/panel": PanelStatus
+  "/accounts": Account[]
+  "/lab": Lab
+  "/export": string
 }

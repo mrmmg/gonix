@@ -109,6 +109,13 @@ weight: 1
 | دستور | توضیح |
 |---|---|
 | `update [--check] [--rollback] [--yes]` | به‌روزرسانی GoNix از آخرین Release در GitHub: بررسی checksum، نگه‌داشتن نسخه‌ی قبلی با نام `gonix.old` و راه‌اندازی دوباره‌ی exporter مانیتورینگ |
+| `settings show` | نمایش گزینه‌های به‌روزرسانی و فایل پیکربندی در حال استفاده |
+| ✎ `settings set [--update-check=BOOL] [--restart-exporter=BOOL]` | تغییر گزینه‌های به‌روزرسانی (در فایل پیکربندی ذخیره می‌شود و بقیه‌ی فایل دست‌نخورده می‌ماند) |
+| `lab status` | نمایش لب (یک Nginx جداگانه و دورریختنی) و انواع میزبان آزمایشی؛ به `GONIX_LAB=1` نیاز دارد |
+| ✎ `lab setup [--dir D] [--http-port N] [--https-port N] [--include all\|conf\|multi] [--no-samples] [--yes]` | ساخت یا بازنشانی لب و راه‌اندازی Nginx آن (برای بازنشانی لب موجود `--yes`) |
+| ✎ `lab start` / `lab stop` | روشن یا خاموش کردن Nginx لب |
+| ✎ `lab add-host <scenario> [domain]` | افزودن یک میزبان آزمایشی دست‌نویس |
+| ✎ `lab remove --yes` | خاموش کردن لب و حذف هر چیزی که ساخته است |
 | `instances` | فهرست نمونه‌های پیکربندی‌شده‌ی Nginx |
 | `skill install [--project \| --dir DIR]` / `skill print` | [Skill عامل هوش مصنوعی]({{< relref "../ai-agents" >}}) |
 | `mcp` | سرور MCP روی stdio |

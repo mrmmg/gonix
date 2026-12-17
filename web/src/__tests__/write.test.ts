@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { ApiError, write } from "@/api/client"
+import { ApiError, upload, write } from "@/api/client"
 import { resources } from "@/lib/resources"
 
 afterEach(() => vi.unstubAllGlobals())
@@ -79,5 +79,20 @@ describe("ActionDialog", () => {
     expect(await labels({ preview: false })).toContain("Apply")
     expect(await labels({ confirm: "sure?", destructive: true })).not.toContain("Review")
     expect(await labels({ confirm: "sure?", destructive: true })).toContain("Delete")
+  })
+})
+
+describe("upload", () => {
+  it("sends the file itself as gzip, with the write header and the right switches", async () => {
+    const f = reply(200, { ok: true })
+    vi.stubGlobal("fetch", f)
+    const file = new Blob(["abc"])
+    await upload("/import", file, { dryRun: true, overwrite: true })
+    await upload("/import", file)
+    const [first, second] = f.mock.calls
+    expect(first[0]).toBe("/api/v1/import?dry_run=1&overwrite=1")
+    expect(second[0]).toBe("/api/v1/import")
+    expect((first[1] as RequestInit).body).toBe(file)
+    expect((first[1] as RequestInit).headers).toMatchObject({ "X-GoNix-Request": "1", "Content-Type": "application/gzip" })
   })
 })

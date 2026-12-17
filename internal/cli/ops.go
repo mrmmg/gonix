@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mrmmg/gonix/internal/accesslist"
 	"github.com/mrmmg/gonix/internal/audit"
 	"github.com/mrmmg/gonix/internal/lint"
 	"github.com/mrmmg/gonix/internal/logs"
@@ -318,14 +317,6 @@ func historyRestore(e *env, args []string) error {
 	return e.done("Configuration restored to " + name + " and Nginx reloaded.")
 }
 
-func (e *env) transferDirs() transfer.Dirs {
-	c := e.svc.Config
-	return transfer.Dirs{
-		SitesAvailable: c.Nginx.SitesAvailable, SitesEnabled: c.Nginx.SitesEnabled, Snippets: c.ErrorPages.SnippetsDirectory,
-		HTTP: c.Nginx.HTTPSnippetsDir, AccessLists: c.AccessLists.Directory, Streams: c.Nginx.StreamsDir, Main: c.Nginx.MainIncludeDir,
-	}
-}
-
 func exportCmd(e *env, args []string) error {
 	name, err := nameArg(flag.NewFlagSet("export", flag.ContinueOnError), args)
 	if err != nil {
@@ -343,7 +334,7 @@ func exportCmd(e *env, args []string) error {
 		return usageErr("--json cannot be combined with exporting to stdout")
 	}
 	bw := bufio.NewWriter(w)
-	m, err := transfer.Export(bw, e.transferDirs(), e.svc.Manager)
+	m, err := transfer.Export(bw, e.svc.TransferDirs(), e.svc.Manager)
 	if err != nil {
 		return err
 	}
@@ -375,15 +366,11 @@ func importCmd(e *env, args []string) error {
 		return err
 	}
 	defer f.Close()
-	plan, err := transfer.Read(f, e.transferDirs())
+	plan, err := transfer.Read(f, e.svc.TransferDirs())
 	if err != nil {
 		return err
 	}
-	im := &transfer.Importer{Dirs: e.transferDirs(), Manager: e.svc.Manager, Writer: e.svc.Snippets,
-		AfterWrite: func() error {
-			_, err := accesslist.NewStore(e.svc.Config.AccessLists.Directory, e.svc.Config.AccessLists.Group)
-			return err
-		}}
+	im := e.svc.Importer()
 	if err := im.Apply(context.Background(), plan, *overwrite); err != nil {
 		return err
 	}

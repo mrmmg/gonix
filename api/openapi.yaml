@@ -599,6 +599,13 @@ components:
           type: object
         update:
           type: object
+          required:
+          - check
+          - restart_exporter
+          properties:
+            check: &id001
+              type: boolean
+            restart_exporter: *id001
     HostLogs:
       type: object
       required:
@@ -660,6 +667,159 @@ components:
           type: string
         rolled_back:
           type: boolean
+    UpdateInfo:
+      type: object
+      required:
+      - current
+      - checking_enabled
+      properties:
+        current: &id002
+          type: string
+        checking_enabled: *id001
+        latest: *id002
+        update_available: *id001
+        notes: *id002
+        url: *id002
+        published: *id002
+        error: *id002
+    PanelStatus:
+      type: object
+      required:
+      - state
+      - always_on
+      - hostname
+      - listen
+      - session_minutes
+      - sessions
+      properties:
+        state:
+          type: string
+          enum:
+          - open
+          - closed
+        always_on: *id001
+        hostname: *id002
+        listen: *id002
+        session_minutes: &id003
+          type: integer
+        until: *id002
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PanelSession'
+    PanelSession:
+      type: object
+      required:
+      - user
+      - role
+      - ip
+      - created
+      - expires
+      - must_change_password
+      properties:
+        user: *id002
+        role: *id002
+        ip: *id002
+        created: *id002
+        expires: *id002
+        must_change_password: *id001
+    Account:
+      type: object
+      required:
+      - username
+      - role
+      - enabled
+      - two_factor
+      - recovery_codes_left
+      - must_change_password
+      - created_at
+      properties:
+        username: *id002
+        role:
+          type: string
+          enum:
+          - admin
+          - viewer
+        enabled: *id001
+        two_factor: *id001
+        recovery_codes_left: *id003
+        must_change_password: *id001
+        created_at: *id002
+        last_login_at: *id002
+        last_login_ip: *id002
+    LabHost:
+      type: object
+      required:
+      - scenario
+      - domain
+      - file
+      properties:
+        scenario: *id002
+        domain: *id002
+        file: *id002
+    LabStatus:
+      type: object
+      required:
+      - enabled
+      - exists
+      - active
+      - hosts
+      properties:
+        enabled: *id001
+        exists: *id001
+        active: *id001
+        dir: *id002
+        http_port: *id003
+        https_port: *id003
+        include: *id002
+        hosts:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabHost'
+    Lab:
+      type: object
+      required:
+      - lab
+      - scenarios
+      - includes
+      - defaults
+      properties:
+        lab:
+          $ref: '#/components/schemas/LabStatus'
+        scenarios:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - title
+            - default_domain
+            - needs_domain
+            properties:
+              id: *id002
+              title: *id002
+              default_domain: *id002
+              needs_domain: *id001
+        includes:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - title
+            properties:
+              id: *id002
+              title: *id002
+        defaults:
+          type: object
+          required:
+          - dir
+          - http_port
+          - https_port
+          properties:
+            dir: *id002
+            http_port: *id003
+            https_port: *id003
 paths:
   /auth/login:
     post:
@@ -779,33 +939,33 @@ paths:
           enum:
           - '1'
       responses:
-        '200': &id001
+        '200': &id004
           description: Done, or the plan when dry_run=1
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/WriteAnswer'
-        '400': &id002
+        '400': &id005
           description: Something in the request is wrong; the message says what
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
-        '401': &id003
+        '401': &id006
           $ref: '#/components/responses/Unauthorized'
-        '403': &id004
+        '403': &id007
           description: A viewer, a missing header, or the panel's own host
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
-        '409': &id005
+        '409': &id008
           description: Another change is in progress
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
-        '422': &id006
+        '422': &id009
           description: nginx refused the change; it was rolled back
           content:
             application/json:
@@ -853,12 +1013,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -881,12 +1041,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
   /hosts/{name}/config:
     get:
       summary: The host's configuration file, as written
@@ -979,12 +1139,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1016,12 +1176,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1051,12 +1211,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1088,12 +1248,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1125,12 +1285,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1160,12 +1320,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1197,12 +1357,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1232,12 +1392,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1255,12 +1415,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
   /check:
     get:
       summary: Config check, and the result of nginx -t
@@ -1354,6 +1514,33 @@ paths:
                 $ref: '#/components/schemas/Settings'
         '401':
           $ref: '#/components/responses/Unauthorized'
+    patch:
+      summary: Change the update options
+      parameters:
+      - &id010
+        name: dry_run
+        in: query
+        description: 1 shows the change and writes nothing
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                update_check: *id001
+                restart_exporter: *id001
   /logs/stream:
     get:
       summary: New log lines as Server-Sent Events (ends with the session)
@@ -1398,12 +1585,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
   /hosts/{name}/disable:
     post:
       summary: Disable a host
@@ -1421,12 +1608,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
   /hosts/{name}/locations:
     post:
       summary: Add a reverse-proxy location
@@ -1444,12 +1631,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1472,12 +1659,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1501,12 +1688,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1530,12 +1717,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: false
         content:
@@ -1554,12 +1741,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1583,12 +1770,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
   /access-lists/{name}:
     delete:
       summary: Delete an access list
@@ -1606,12 +1793,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
   /access-lists/{name}/users:
     post:
       summary: Add a user
@@ -1629,12 +1816,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1663,12 +1850,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1696,12 +1883,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
   /ip-lists/{name}:
     put:
       summary: Replace an IP list
@@ -1719,12 +1906,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1747,12 +1934,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
   /country-lists/setup:
     post:
       summary: Set up GeoIP lookups
@@ -1765,12 +1952,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1794,12 +1981,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1822,12 +2009,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
   /rate-limits/{name}:
     put:
       summary: Replace a rate limit
@@ -1845,12 +2032,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1873,12 +2060,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
   /upstreams/{name}:
     put:
       summary: Replace an upstream group
@@ -1896,12 +2083,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1924,12 +2111,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
   /streams/setup:
     post:
       summary: Set up stream support
@@ -1942,12 +2129,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1971,12 +2158,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -1999,12 +2186,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
   /streams/{name}/enable:
     post:
       summary: Enable a stream proxy
@@ -2022,12 +2209,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
   /streams/{name}/disable:
     post:
       summary: Disable a stream proxy
@@ -2045,12 +2232,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
   /error-pages/{name}:
     put:
       summary: Replace an error pages set
@@ -2068,12 +2255,12 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
       requestBody:
         required: true
         content:
@@ -2096,9 +2283,210 @@ paths:
           enum:
           - '1'
       responses:
-        '200': *id001
-        '400': *id002
-        '401': *id003
-        '403': *id004
-        '409': *id005
-        '422': *id006
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+  /updates:
+    get:
+      summary: Is a newer GoNix out? (the update itself is run from the terminal)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateInfo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: Checked a moment ago
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+      parameters:
+      - name: refresh
+        in: query
+        description: 1 asks GitHub again, at most every 30 seconds
+        schema:
+          type: string
+          enum:
+          - '1'
+  /panel:
+    get:
+      summary: The panel's own status; sessions are shown to administrators only
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PanelStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /accounts:
+    get:
+      summary: Accounts without any secret (administrators only). Created and changed from the terminal only.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Account'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Not an administrator
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /lab:
+    get:
+      summary: 'The lab: a second throw-away nginx for trying GoNix'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lab'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      summary: Create (or reset) the lab and start its nginx
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - dir
+              - http_port
+              - https_port
+              - samples
+              properties:
+                dir: *id002
+                http_port: *id003
+                https_port: *id003
+                include: *id002
+                samples: *id001
+    delete:
+      summary: Stop the lab and delete everything it created
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+  /lab/start:
+    post:
+      summary: Start the lab's nginx
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+  /lab/stop:
+    post:
+      summary: Stop the lab's nginx
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+  /lab/hosts:
+    post:
+      summary: Add a hand-written test host to the lab
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - scenario
+              properties:
+                scenario: *id002
+                domain: *id002
+  /export:
+    get:
+      summary: Download everything GoNix manages as a .tar.gz (administrators only; never holds panel accounts or keys)
+      responses:
+        '200':
+          description: The archive
+          content:
+            application/gzip:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Not an administrator
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /import:
+    post:
+      summary: Import an export file. The body is the file itself (up to 32 MB).
+      parameters:
+      - *id010
+      - name: overwrite
+        in: query
+        description: 1 replaces files that already exist with other content
+        schema:
+          type: string
+          enum:
+          - '1'
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+      requestBody:
+        required: true
+        content:
+          application/gzip:
+            schema:
+              type: string
+              format: binary

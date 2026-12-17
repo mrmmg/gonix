@@ -116,6 +116,13 @@ Common `host add` / `host set` flags:
 | Command | Description |
 |---|---|
 | `update [--check] [--rollback] [--yes]` | Update GoNix from its latest GitHub release: checksum verified, the previous version kept as `gonix.old`, the monitoring exporter restarted (see `update` in the [configuration]({{< relref "../configuration" >}})) |
+| `settings show` | Show the update options and the configuration file in use |
+| ✎ `settings set [--update-check=BOOL] [--restart-exporter=BOOL]` | Change the update options (saved to the configuration file; the rest of the file is kept as it was) |
+| `lab status` | Show the lab (a second throw-away Nginx) and the kinds of test host; needs `GONIX_LAB=1` |
+| ✎ `lab setup [--dir D] [--http-port N] [--https-port N] [--include all\|conf\|multi] [--no-samples] [--yes]` | Create or reset the lab and start its Nginx (`--yes` to reset an existing one) |
+| ✎ `lab start` / `lab stop` | Start or stop the lab's Nginx |
+| ✎ `lab add-host <scenario> [domain]` | Add a hand-written test host |
+| ✎ `lab remove --yes` | Stop the lab and delete everything it created |
 | `instances` | List the configured Nginx instances |
 | `skill install [--project \| --dir DIR]` / `skill print` | [AI agent skill]({{< relref "../ai-agents" >}}) |
 | `mcp` | MCP server on stdio |

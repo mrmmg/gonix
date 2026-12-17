@@ -23,6 +23,7 @@ import (
 	"github.com/mrmmg/gonix/internal/nginx"
 	"github.com/mrmmg/gonix/internal/snippet"
 	"github.com/mrmmg/gonix/internal/webauth"
+	"github.com/mrmmg/gonix/internal/webvhost"
 )
 
 // Archive sections, each mapped to a local directory by Dirs.
@@ -188,6 +189,10 @@ func (p Plan) Conflicts() []string {
 	return out
 }
 
+// MaxArchiveBytes caps the unpacked size of everything Read accepts, so a
+// small compressed file cannot expand to gigabytes in memory.
+const MaxArchiveBytes = 64 << 20
+
 // Read parses an archive into a Plan for dirs, rewriting the source
 // server's directories to the local ones inside every file.
 func Read(r io.Reader, dirs Dirs) (Plan, error) {
@@ -197,6 +202,7 @@ func Read(r io.Reader, dirs Dirs) (Plan, error) {
 	}
 	tr := tar.NewReader(gz)
 	var plan Plan
+	var total int64
 	contents := map[string]string{}
 	var names []string
 	for {
@@ -220,6 +226,9 @@ func Read(r io.Reader, dirs Dirs) (Plan, error) {
 			}
 			continue
 		}
+		if total += int64(len(data)); total > MaxArchiveBytes {
+			return Plan{}, fmt.Errorf("the archive holds more than %d MB of files; GoNix exports are far smaller than that", MaxArchiveBytes>>20)
+		}
 		contents[hdr.Name] = string(data)
 		names = append(names, hdr.Name)
 	}
@@ -236,6 +245,9 @@ func Read(r io.Reader, dirs Dirs) (Plan, error) {
 			continue // unknown or unsafe entry
 		}
 		target := filepath.Join(dirs.section(section), file)
+		if section == SectionSites && protectedHost(file, contents[name], target) {
+			continue // the web panel's own host is never carried between servers
+		}
 		f := File{Section: section, Name: file, Target: target, Content: replacer.Replace(contents[name])}
 		if data, err := os.ReadFile(target); err == nil {
 			f.Exists, f.Same = true, string(data) == f.Content
@@ -346,4 +358,16 @@ func (im *Importer) Apply(ctx context.Context, plan Plan, overwrite bool) error 
 		return fmt.Errorf("files imported, but enabling the hosts failed, so they were left disabled: %w", err)
 	}
 	return nil
+}
+
+// protectedHost reports whether an archive entry is, or would replace, the
+// web panel's own nginx host.
+func protectedHost(file, content, target string) bool {
+	if webvhost.IsProtected(file, content) {
+		return true
+	}
+	if data, err := os.ReadFile(target); err == nil {
+		return webvhost.IsProtected(file, string(data))
+	}
+	return false
 }

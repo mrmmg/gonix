@@ -213,6 +213,7 @@ func webServe(e *env, args []string) error {
 	}
 	svc.Audit.Actor = "web"
 	srv.SetBackend(svc)
+	srv.Version = Version
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return srv.Run(ctx)

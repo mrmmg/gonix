@@ -181,3 +181,73 @@ func TestExportNeverContainsPanelSecrets(t *testing.T) {
 		t.Fatalf("the normal files must still be exported: %v", names)
 	}
 }
+
+// The panel's own nginx host never travels in an export, and an archive can
+// neither bring one in nor replace the one that is here.
+func TestPanelHostNeverTravels(t *testing.T) {
+	src := newServer(t)
+	os.WriteFile(filepath.Join(src.dirs.SitesAvailable, "gonix-web-panel"), []byte("# Managed by GoNix web panel (protected).\nserver {}\n"), 0o644)
+	src.mgr.WriteHost(nginx.Host{ServerName: "example.com", Mode: nginx.ModeStatic, Root: "/srv", Listen: 80})
+	var buf bytes.Buffer
+	if _, err := Export(&buf, src.dirs, src.mgr); err != nil {
+		t.Fatal(err)
+	}
+	dst := newServer(t)
+	plan, err := Read(&buf, dst.dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range plan.Files {
+		if strings.Contains(f.Name, "web-panel") {
+			t.Errorf("the panel host is in the export: %s", f.Name)
+		}
+	}
+	// a hostile archive naming it, or carrying its marker under another name
+	evil := archive(t, map[string]string{
+		"sites/gonix-web-panel": "server {}\n",
+		"sites/other":           "# Managed by GoNix web panel (protected).\nserver {}\n",
+		"sites/fine":            "server {}\n",
+	})
+	plan, err = Read(evil, dst.dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Files) != 1 || plan.Files[0].Name != "fine" {
+		t.Fatalf("%+v", plan.Files)
+	}
+	// ... and one that would replace the local panel host
+	os.WriteFile(filepath.Join(dst.dirs.SitesAvailable, "renamed"), []byte("# Managed by GoNix web panel (protected).\nserver {}\n"), 0o644)
+	plan, _ = Read(archive(t, map[string]string{"sites/renamed": "server {}\n"}), dst.dirs)
+	if len(plan.Files) != 0 {
+		t.Fatalf("replaces the local panel host: %+v", plan.Files)
+	}
+}
+
+func TestReadRefusesADecompressionBomb(t *testing.T) {
+	files := map[string]string{}
+	chunk := strings.Repeat("a", 15<<20)
+	for _, n := range []string{"a", "b", "c", "d", "e"} {
+		files["snippets/gonix-"+n+".conf"] = chunk
+	}
+	if _, err := Read(archive(t, files), newServer(t).dirs); err == nil || !strings.Contains(err.Error(), "more than") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func archive(t *testing.T, entries map[string]string) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	add := func(name, content string) {
+		tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(content)), Typeflag: tar.TypeReg})
+		tw.Write([]byte(content))
+	}
+	add("manifest.json", `{"version":1,"hostname":"x","dirs":{}}`)
+	for n, c := range entries {
+		add(n, c)
+	}
+	tw.Close()
+	gz.Close()
+	return &buf
+}

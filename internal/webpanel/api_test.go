@@ -54,6 +54,9 @@ func TestEveryAPIRouteNeedsASession(t *testing.T) {
 	}
 }
 
+// Reads that show accounts: a viewer gets 403, not an empty list.
+var adminOnlyReads = map[string]bool{"/api/v1/accounts": true, "/api/v1/export": true}
+
 func TestViewerReadsEveryScreen(t *testing.T) {
 	e, b := apiEnv(t)
 	addHost(t, b, "example.com")
@@ -63,6 +66,12 @@ func TestViewerReadsEveryScreen(t *testing.T) {
 			continue // checked on its own
 		}
 		w := e.do("GET", p, nil, opts{cookie: tok})
+		if adminOnlyReads[p] {
+			if w.Code != 403 {
+				t.Errorf("%s as a viewer: %d, want 403", p, w.Code)
+			}
+			continue
+		}
 		if w.Code >= 500 || w.Code == 401 || w.Code == 403 {
 			t.Errorf("%s as a viewer: %d %s", p, w.Code, w.Body)
 		}
@@ -110,6 +119,7 @@ func TestSettingsAndAPINeverShowSecrets(t *testing.T) {
 			continue
 		}
 		body := e.do("GET", p, nil, opts{cookie: tok}).Body.String()
+		body = strings.ReplaceAll(body, "recovery_codes_left", "") // a count, not a code
 		for _, bad := range []string{"very-secret-panel-name", "password_hash", "totp", "secret.key", "users.yaml", "recovery"} {
 			if strings.Contains(strings.ToLower(body), bad) {
 				t.Errorf("%s leaks %q: %s", p, bad, body)

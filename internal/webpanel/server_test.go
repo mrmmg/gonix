@@ -86,13 +86,17 @@ func (e *env) code() string {
 type opts struct {
 	ip, ua, host, origin, cookie string
 	noHeader                     bool
+	raw                          []byte // a file body instead of JSON
+	ctype                        string
 	headers                      map[string]string
 }
 
 func (e *env) do(method, path string, body any, o opts) *httptest.ResponseRecorder {
 	e.t.Helper()
 	var rdr *bytes.Reader
-	if body != nil {
+	if o.raw != nil {
+		rdr = bytes.NewReader(o.raw)
+	} else if body != nil {
 		b, _ := json.Marshal(body)
 		rdr = bytes.NewReader(b)
 	} else {
@@ -103,7 +107,9 @@ func (e *env) do(method, path string, body any, o opts) *httptest.ResponseRecord
 	r.RemoteAddr = "@"
 	r.Header.Set("X-Forwarded-For", pick(o.ip, "192.168.1.20"))
 	r.Header.Set("User-Agent", pick(o.ua, ua))
-	if body != nil {
+	if o.raw != nil {
+		r.Header.Set("Content-Type", pick(o.ctype, "application/gzip"))
+	} else if body != nil {
 		r.Header.Set("Content-Type", "application/json")
 	}
 	if method != "GET" {

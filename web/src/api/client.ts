@@ -31,13 +31,14 @@ export interface Me {
   must_change_password: boolean
 }
 
-async function request<T>(method: string, path: string, body?: unknown, opts: { quiet401?: boolean } = {}): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, opts: { quiet401?: boolean; file?: Blob } = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" }
   if (method !== "GET") headers["X-GoNix-Request"] = "1"
-  if (body !== undefined) headers["Content-Type"] = "application/json"
+  if (opts.file) headers["Content-Type"] = "application/gzip"
+  else if (body !== undefined) headers["Content-Type"] = "application/json"
   let res: Response
   try {
-    res = await fetch("/api/v1" + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: "same-origin", cache: "no-store" })
+    res = await fetch("/api/v1" + path, { method, headers, body: opts.file ?? (body === undefined ? undefined : JSON.stringify(body)), credentials: "same-origin", cache: "no-store" })
   } catch {
     throw new ApiError(0, "Cannot reach the panel.")
   }
@@ -68,6 +69,12 @@ export function write(method: Method, path: string, body?: unknown, dryRun = fal
   return request<T.WriteAnswer>(method, path + (dryRun ? "?dry_run=1" : ""), body === undefined ? undefined : body)
 }
 
+/** Upload an export file. Like write(), dryRun only reports what would be written. */
+export function upload(path: string, file: Blob, o: { dryRun?: boolean; overwrite?: boolean } = {}): Promise<T.WriteAnswer> {
+  const q = [o.dryRun ? "dry_run=1" : "", o.overwrite ? "overwrite=1" : ""].filter(Boolean).join("&")
+  return request<T.WriteAnswer>("POST", path + (q ? "?" + q : ""), undefined, { file })
+}
+
 export const api = {
   hosts: () => request<T.Host[]>("GET", "/hosts"),
   host: (name: string) => request<T.Host>("GET", "/hosts/" + encodeURIComponent(name)),
@@ -89,6 +96,10 @@ export const api = {
   monitoring: () => request<T.Monitoring>("GET", "/monitoring"),
   nginx: () => request<T.NginxStatus>("GET", "/nginx"),
   settings: () => request<T.Settings>("GET", "/settings"),
+  updates: (refresh = false) => request<T.UpdateInfo>("GET", "/updates" + (refresh ? "?refresh=1" : "")),
+  panel: () => request<T.PanelStatus>("GET", "/panel"),
+  accounts: () => request<T.Account[]>("GET", "/accounts"),
+  lab: () => request<T.Lab>("GET", "/lab"),
 
   me: () => request<Me>("GET", "/auth/me", undefined, { quiet401: true }),
   login: (username: string, password: string, code: string) => request<Me>("POST", "/auth/login", { username, password, code }, { quiet401: true }),

@@ -13,7 +13,7 @@ export default [
   },
   {
     // Browser APIs the app uses that ESLint's core globals do not list.
-    languageOptions: { globals: { EventSource: "readonly" } },
+    languageOptions: { globals: { EventSource: "readonly", File: "readonly", Event: "readonly", HTMLInputElement: "readonly" } },
     rules: {
       "vue/multi-word-component-names": "off",
       "vue/max-attributes-per-line": "off",

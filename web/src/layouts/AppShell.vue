@@ -31,8 +31,8 @@ const groups = [
     { name: "History", icon: icons.IconHistory, to: "/history" }, { name: "Monitoring", icon: icons.IconMonitoring, to: "/monitoring" }, { name: "Nginx Status", icon: icons.IconNginx, to: "/nginx" },
   ] },
   { title: "System", items: [
-    { name: "Export & Import", icon: icons.IconTransfer }, { name: "Updates", icon: icons.IconUpdates },
-    { name: "Settings", icon: icons.IconSettings, to: "/settings" }, { name: "Lab", icon: icons.IconLab },
+    { name: "Export & Import", icon: icons.IconTransfer, to: "/export-import" }, { name: "Updates", icon: icons.IconUpdates, to: "/updates" },
+    { name: "Settings", icon: icons.IconSettings, to: "/settings" }, { name: "Lab", icon: icons.IconLab, to: "/lab" },
   ] },
 ]
 

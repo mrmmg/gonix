@@ -15,6 +15,8 @@ import (
 
 	"github.com/mrmmg/gonix/internal/audit"
 	"github.com/mrmmg/gonix/internal/config"
+	"github.com/mrmmg/gonix/internal/lab"
+	"github.com/mrmmg/gonix/internal/update"
 	"github.com/mrmmg/gonix/internal/webauth"
 )
 
@@ -57,6 +59,13 @@ type Server struct {
 
 	// be is the data behind the API; nil leaves only the session routes.
 	be *Backend
+
+	// Version is the running GoNix version, shown on the Updates screen.
+	Version string
+	// newLab and updateClient are replaced by tests.
+	refreshAt    time.Time
+	newLab       func() *lab.Lab
+	updateClient func() *update.Client
 }
 
 // New creates a Server. store should be opened ReadOnly.
@@ -80,7 +89,7 @@ func New(cfg config.WebConfig, store *webauth.Store, log *audit.Logger) (*Server
 		cfg: cfg, store: store, log: log, now: time.Now, network: network,
 		sess: newSessions(), ipLim: newLimiter(), userLim: newLimiter(),
 		openCookie: map[string]time.Time{}, shutdownCh: make(chan struct{}),
-		allow: allow, trusted: trusted,
+		allow: allow, trusted: trusted, newLab: lab.New, updateClient: update.NewClient,
 	}
 	if cfg.AlwaysOn {
 		s.open = true

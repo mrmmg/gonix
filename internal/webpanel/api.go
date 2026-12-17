@@ -35,6 +35,7 @@ type route struct {
 
 func (s *Server) apiRoutes() []route {
 	rs := s.readRoutes()
+	rs = append(rs, s.exportRoute())
 	for _, wr := range s.writeRoutes() {
 		rs = append(rs, route{wr.pattern, s.writeHandler(wr)})
 	}
@@ -47,6 +48,7 @@ func (s *Server) writeRoutes() []writeRoute {
 	all = append(all, s.hostRoutes()...)
 	all = append(all, s.certRoutes()...)
 	all = append(all, s.resourceRoutes()...)
+	all = append(all, s.systemRoutes()...)
 	return all
 }
 
@@ -72,6 +74,10 @@ func (s *Server) readRoutes() []route {
 		{"GET /api/v1/nginx", s.getNginx},
 		{"GET /api/v1/settings", s.getSettings},
 		{"GET /api/v1/logs/stream", s.streamLogs},
+		{"GET /api/v1/updates", s.getUpdates},
+		{"GET /api/v1/panel", s.getPanel},
+		{"GET /api/v1/accounts", s.getAccounts},
+		{"GET /api/v1/lab", s.getLab},
 	}
 }
 
@@ -343,7 +349,7 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		"certificates": map[string]any{"directory": c.Certificates.Directory, "letsencrypt_dir": c.Certificates.LetsEncryptDir},
 		"backup":       map[string]any{"directory": filepath.Clean(c.Backup.Directory), "keep_count": c.Backup.KeepCount},
 		"history":      map[string]any{"enabled": c.History.Enabled},
-		"update":       map[string]any{"check": c.Update.Check},
+		"update":       map[string]any{"check": b.UpdateSettings().Check, "restart_exporter": b.UpdateSettings().RestartExporter},
 	})
 }
 

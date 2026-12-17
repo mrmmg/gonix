@@ -256,17 +256,52 @@ func validDir(dir string) error {
 	return nil
 }
 
+// Validate checks what can be checked without touching anything: the
+// directory, the ports and the include style.
+func (o Options) Validate() error {
+	if err := validDir(filepath.Clean(o.Dir)); err != nil {
+		return err
+	}
+	if o.HTTPPort < 1 || o.HTTPPort > 65535 || o.HTTPSPort < 1 || o.HTTPSPort > 65535 || o.HTTPPort == o.HTTPSPort {
+		return fmt.Errorf("the HTTP and HTTPS ports must be two different ports between 1 and 65535")
+	}
+	_, err := sitesPatterns(o.Include)
+	return err
+}
+
+// Status is what the lab looks like right now, for the CLI and the web panel.
+type Status struct {
+	Enabled   bool   `json:"enabled"` // GONIX_LAB is set
+	Exists    bool   `json:"exists"`
+	Active    bool   `json:"active"`
+	Dir       string `json:"dir,omitempty"`
+	HTTPPort  int    `json:"http_port,omitempty"`
+	HTTPSPort int    `json:"https_port,omitempty"`
+	Include   string `json:"include,omitempty"`
+	Hosts     []Host `json:"hosts"`
+}
+
+// Status reports the lab's state.
+func (l *Lab) Status(ctx context.Context) (Status, error) {
+	out := Status{Enabled: Enabled(), Hosts: []Host{}}
+	st, err := l.Load()
+	if err != nil || st == nil {
+		return out, err
+	}
+	out.Exists, out.Active = true, l.Active(ctx)
+	out.Dir, out.HTTPPort, out.HTTPSPort, out.Include = st.Dir, st.HTTPPort, st.HTTPSPort, st.Include
+	out.Hosts = append(out.Hosts, st.Hosts...)
+	return out, nil
+}
+
 // Setup creates (or resets) the lab and starts its Nginx.
 func (l *Lab) Setup(ctx context.Context, o Options) (*State, error) {
 	if err := l.checkRoot(); err != nil {
 		return nil, err
 	}
 	o.Dir = filepath.Clean(o.Dir)
-	if err := validDir(o.Dir); err != nil {
+	if err := o.Validate(); err != nil {
 		return nil, err
-	}
-	if o.HTTPPort < 1 || o.HTTPPort > 65535 || o.HTTPSPort < 1 || o.HTTPSPort > 65535 || o.HTTPPort == o.HTTPSPort {
-		return nil, fmt.Errorf("the HTTP and HTTPS ports must be two different ports between 1 and 65535")
 	}
 	old, err := l.Load()
 	if err != nil {

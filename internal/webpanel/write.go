@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 
@@ -23,6 +24,17 @@ type userError string
 func (e userError) Error() string { return string(e) }
 
 func bad(msg string) error { return userError(msg) }
+
+// opFailed is a failure of something that is not a configuration change
+// (starting the lab's nginx, for example): answered 500, and nothing is said
+// about a rollback.
+type opFailed string
+
+func (e opFailed) Error() string { return string(e) }
+
+// rawBodies are the write routes that take a file, not JSON, and how large it
+// may be. Everything else is limited to maxBody.
+var rawBodies = map[string]int64{"POST " + api + "/import": importMax}
 
 // writeFunc performs one change. It works on the services it is given, which
 // are either the real ones or a copy that records a plan instead of writing,
@@ -52,7 +64,20 @@ func (s *Server) writeHandler(wr writeRoute) http.HandlerFunc {
 			return
 		}
 		var body json.RawMessage
-		if r.ContentLength != 0 {
+		if limit, raw := rawBodies[wr.pattern]; raw {
+			// A file upload, not JSON. The server-wide 16 KB cap is lifted for
+			// exactly this route and replaced by its own.
+			if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/gzip") {
+				writeErr(w, http.StatusUnsupportedMediaType, "send the export file as application/gzip")
+				return
+			}
+			data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+			if err != nil {
+				writeErr(w, http.StatusRequestEntityTooLarge, "That file is too large.")
+				return
+			}
+			body = data
+		} else if r.ContentLength != 0 {
 			if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 				writeErr(w, http.StatusUnsupportedMediaType, "send JSON")
 				return
@@ -70,6 +95,9 @@ func (s *Server) writeHandler(wr writeRoute) http.HandlerFunc {
 				ctx = context.WithValue(ctx, pathKey(k), v)
 			}
 		}
+		if r.URL.Query().Get("overwrite") == "1" {
+			ctx = context.WithValue(ctx, pathKey("overwrite"), "1")
+		}
 		dry := r.URL.Query().Get("dry_run") == "1"
 		svc := b
 		var plan *snippet.Plan
@@ -78,29 +106,42 @@ func (s *Server) writeHandler(wr writeRoute) http.HandlerFunc {
 			svc = b.WithPlan(plan)
 		}
 		msg, err := wr.f(ctx, svc, body)
-		switch {
-		case err == nil:
-		case errors.As(err, new(userError)):
-			writeErr(w, http.StatusBadRequest, err.Error())
-			return
-		case errors.Is(err, lock.ErrBusy):
-			writeErr(w, http.StatusConflict, "Another change is in progress. Try again in a moment.")
-			return
-		case errors.Is(err, webvhost.ErrProtected):
-			writeErr(w, http.StatusForbidden, "This is the panel's own host; change it from the terminal.")
-			return
-		default:
-			// The service has already rolled back what it wrote.
-			writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": err.Error(), "rolled_back": true})
-			return
+		if ans, ok := answerWrite(w, msg, err, dry, plan); ok {
+			writeJSON(w, http.StatusOK, ans)
 		}
-		ans := WriteAnswer{Result: result.Success(msg)}
-		if dry {
-			ans.DryRun, ans.Changes = true, plan.Planned()
-			ans.Message = "Nothing was changed. This is what would happen."
-		}
-		writeJSON(w, http.StatusOK, ans)
 	}
+}
+
+// answerWrite turns what a write returned into the HTTP answer. On failure
+// it writes the error itself and returns false; on success it returns the
+// body for the caller to send (after adding its own fields).
+func answerWrite(w http.ResponseWriter, msg string, err error, dry bool, plan *snippet.Plan) (WriteAnswer, bool) {
+	switch {
+	case err == nil:
+	case errors.As(err, new(userError)):
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return WriteAnswer{}, false
+	case errors.Is(err, lock.ErrBusy):
+		writeErr(w, http.StatusConflict, "Another change is in progress. Try again in a moment.")
+		return WriteAnswer{}, false
+	case errors.As(err, new(opFailed)):
+		// Not a configuration change, so nothing was rolled back.
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error(), "rolled_back": false})
+		return WriteAnswer{}, false
+	case errors.Is(err, webvhost.ErrProtected):
+		writeErr(w, http.StatusForbidden, "This is the panel's own host; change it from the terminal.")
+		return WriteAnswer{}, false
+	default:
+		// The service has already rolled back what it wrote.
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": err.Error(), "rolled_back": true})
+		return WriteAnswer{}, false
+	}
+	ans := WriteAnswer{Result: result.Success(msg)}
+	if dry {
+		ans.DryRun, ans.Changes = true, plan.Planned()
+		ans.Message = "Nothing was changed. This is what would happen."
+	}
+	return ans, true
 }
 
 // decode reads the body of a write into v, rejecting unknown fields.
