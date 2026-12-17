@@ -347,16 +347,20 @@ Rule: every write endpoint uses the safety pipeline, supports dry-run with a dif
 
 ## Phase 7: Remaining screens
 
-- [ ] Export and Import (secrets from `/etc/gonix/web/` still excluded)
-- [ ] Updates
-- [ ] Settings: Web panel status, read-only accounts list, own password change, "Accounts are managed from the terminal" note
-- [ ] Lab
-- [ ] Empty, loading and error states for every list
-- [ ] The new screens are drawn in `webpanel.figcraft` and the screen count in `web-design.md` is updated
+**Status: done.**
+
+- [x] Export and Import (secrets from `/etc/gonix/web/` still excluded). `GET /export` is admin-only and audited; `POST /import` takes the file itself (32 MB cap, only on this route), supports `dry_run` and `overwrite`, and goes through the normal pipeline. The panel's own host never travels (not exported, not imported, not replaced), and an archive that unpacks to more than 64 MB is refused.
+- [x] Updates. Read-only by design: the page reports the version and `Check now` (throttled to once per 30 s). Replacing the program stays `sudo gonix update`, never a page served by the process being replaced.
+- [x] Settings: panel status, read-only accounts list (admin only), own password change, "Accounts are managed from the terminal" note, and the two update switches. CLI first: `gonix settings show|set` came in the same change.
+- [x] Lab. CLI first: `gonix lab status|setup|start|stop|add-host|remove`. Off unless `GONIX_LAB=1`.
+- [x] Empty, loading and error states: `PageState` already covered every list; the designs are in the file.
+- [x] The new screens are drawn in `webpanel.figcraft` (65 screens) and `web-design.md` is updated.
 
 **Done when**
-- [ ] Every screen in the 48-screen list plus the new auth screens exists
-- [ ] No screen offers account creation or role change from the web
+- [x] Every screen in the screen list plus the new auth screens exists
+- [x] No screen offers account creation or role change from the web (a test proves `/accounts` has no write method)
+
+Decisions: the lab's failures answer 500 with `rolled_back:false` (it is not a configuration change, so nothing was rolled back); `getAccounts`, `export` and the sessions list are admin-only reads; the real-browser check against a lab server stays in phase 8.
 
 ---
 

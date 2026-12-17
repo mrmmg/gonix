@@ -8,7 +8,7 @@ File: `.claude/references/webpanel.figcraft` (this folder). Tool: the **figcraft
 |---|---|
 | `demo-design` | the 3 first proposals (V1 hosts, V2 SSL, V3 logs). **Keep.** V1 was chosen. |
 | `icons (Tabler)` | 78 Tabler icons as components |
-| `version 1 design` | 48 full screens, the design to follow |
+| `version 1 design` | 65 full screens, the design to follow |
 
 ## Lessons learned
 - Building by hand through `create_node` is slow. **Generate a REST-API-style JSON and import it with

@@ -1,6 +1,6 @@
 # Web panel design system (Version 1)
 
-Design file: `.claude/references/webpanel.figcraft`, page **`version 1 design`** (48 screens, 1440 px wide).
+Design file: `.claude/references/webpanel.figcraft`, page **`version 1 design`** (65 screens, 1440 px wide).
 Chosen from three proposals on page `demo-design` (V1 hosts, V2 SSL cards, V3 dark logs). User asked for:
 **simple, clean, English only, not complex.** Do not add decoration.
 
@@ -130,19 +130,24 @@ Actions: `plus` create · `pencil` edit · `trash` delete · `check` apply · `x
 Status: `circle-check` ok · `circle-x` error · `alert-triangle` warn · `info-circle` info.
 All 78 are on the `icons (Tabler)` page of the design file as components.
 
-## Screen list (48)
+## Screen list (65)
 01 Dashboard · 02 Hosts · 03 Add host (5 steps) · 04 Host: Overview, Proxy, Locations, SSL, Access & Security,
 Presets, Logs, Config + modals Redirect, Domain names, Maintenance, Delete · 05 Certificates, detail, wildcard
 modal · 06 Access Lists, edit, add user · 07 IP Lists, edit · 08 Real Client IP · 09 Country Blocking, GeoIP setup ·
 10 Rate Limits, create · 11 Upstream Groups, edit · 12 Stream Proxies, create · 13 Error Pages, create ·
 14 Logs · 15 Config Check · 16 History, diff · 17 Monitoring · 18 Nginx Status · 19 Export & Import ·
 20 Updates · 21 Settings · 22 Lab.
+Added in phase 7 (as built): 23 Login, Login error, Panel closed, Session ended, Choose a new password ·
+21 Settings with the web panel status, the read-only accounts list and Settings for a viewer ·
+19 Export & Import as built, Import review · 20 Updates as built (the page only reports; updating is `sudo gonix update`) ·
+22 Lab off, no lab yet, running · 24 States: empty, loading, error, viewer (buttons that change something are disabled).
+The original 19, 20, 21 and 22 frames are kept as the first proposal.
 
 ## Not designed yet
-Empty states, loading and error states, dark mode, mobile/tablet layout, login screen, toasts, the
+Dark mode, mobile/tablet layout, toasts, the
 "Set up stream support" and "Real IP custom proxy" sub-forms, Settings > instances, a live-logs streaming state.
 
 ## Regenerating the screens
-`tools/figcraft-generator/` builds all 48 screens as REST-style JSON: `python3 -I make.py` writes
+`tools/figcraft-generator/` builds all 65 screens as REST-style JSON: `python3 -I make.py` writes
 `/tmp/v1.json`, then `file.import` it with the figcraft MCP. Tokens are at the top of `ui.py`; page
-functions are in `p1.py` to `p4.py`. See `references/figcraft.md`.
+functions are in `p1.py` to `p5.py` (`p5.py` is phase 7). See `references/figcraft.md`.
