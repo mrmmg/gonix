@@ -1,0 +1,40 @@
+{
+  "name": "gonix-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.2",
+    "@primeuix/themes": "1.2.5",
+    "pinia": "^4.1.1",
+    "primevue": "4.5.5",
+    "vue": "^3.5.47",
+    "vue-router": "^5.7.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@iconify-json/tabler": "^1.2.52",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "jsdom": "^31.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "unplugin-icons": "^24.0.1",
+    "vite": "^8.4.4",
+    "vite-plugin-compression2": "^2.5.4",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.3"
+  }
+}

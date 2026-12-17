@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+/* Inter, bundled: the panel's CSP allows only 'self', so no font CDN. */
+@font-face { font-family: "Inter"; font-weight: 400; font-style: normal; font-display: swap; src: url("@fontsource/inter/files/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-style: normal; font-display: swap; src: url("@fontsource/inter/files/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-style: normal; font-display: swap; src: url("@fontsource/inter/files/inter-latin-700-normal.woff2") format("woff2"); }
+
+/* Tokens from .claude/references/web-design.md. Components use these names
+   only (bg-accent, text-muted, border-border ...), never a hex value, so a
+   dark mode later means redefining the variables. */
+@theme {
+  --color-accent: #4F46E5;
+  --color-accent-dark: #4338CA;
+  --color-accent-soft: #EEF2FF;
+  --color-text: #111827;
+  --color-text-body: #374151;
+  --color-muted: #6B7280;
+  --color-faint: #9CA3AF;
+  --color-border: #E5E7EB;
+  --color-border-input: #D1D5DB;
+  --color-divider: #F0F1F4;
+  --color-page: #F7F8FA;
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #FAFAFB;
+  --color-code-bg: #111827;
+  --color-ok-bg: #DCFCE7;   --color-ok: #166534;   --color-ok-border: #86EFAC;
+  --color-warn-bg: #FEF3C7; --color-warn: #92400E; --color-warn-border: #FCD34D;
+  --color-bad-bg: #FEE2E2;  --color-bad: #991B1B;  --color-bad-border: #FCA5A5;
+  --color-info-bg: #DBEAFE; --color-info: #1E40AF; --color-info-border: #93C5FD;
+  --color-neutral-bg: #F3F4F6; --color-neutral: #4B5563;
+  --color-danger: #DC2626;
+  --color-danger-dark: #B91C1C;
+  --radius-input: 8px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "DejaVu Sans Mono", monospace;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-modal: 0 8px 24px rgb(0 0 0 / 0.08);
+}
+
+html, body, #app { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-page);
+  color: var(--color-text-body);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }

@@ -18,6 +18,20 @@ CONFIG_FILE     := $(CONFIG_DIR)/gonix.yaml
 build:
 	go build -o $(BINARY) $(CMD_PATH)
 
+# The web panel. `make build` and `make test` need no Node: without the
+# `web` build tag the panel serves a "not built" page. This target builds
+# the frontend, copies it next to the Go code and embeds it.
+.PHONY: build-web
+build-web:
+	cd web && npm ci && npm run build
+	rm -rf internal/webpanel/dist
+	cp -r web/dist internal/webpanel/dist
+	go build -tags web -o $(BINARY) $(CMD_PATH)
+
+.PHONY: web-check
+web-check:
+	cd web && npm run typecheck && npm run lint && npm test
+
 .PHONY: release
 release:
 	go build -trimpath -ldflags="$(LDFLAGS)" -o $(BINARY) $(CMD_PATH)
