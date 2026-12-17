@@ -32,22 +32,70 @@ These are still open in the README decision log. They change phase 2, so settle 
 
 ## Phase 0: Service-layer prep
 
+**Status: done.**
+
 **Why:** if logic stays inside TUI screens, the panel would copy it. The panel must reuse `internal/*`.
 
-- [ ] Audit: list every TUI action and whether it has a CLI command with `--json`; write the gaps into this file
-- [ ] Close the `--json` gaps (CLI first, rule 3)
-- [ ] Move validation and rendering found in `internal/tui/*_screen.go` down into `internal/<feature>`
-- [ ] Review-step text ("Visitors are passed on to ...") produced by a function, not built in the TUI (`internal/tui/summary.go`)
-- [ ] Structured `Result` type (`ok`, `message`, `warnings`) used by the service functions instead of printed strings
-- [ ] One-writer lock inside the safety pipeline (backup, write, `nginx -t`, reload or rollback)
-- [ ] Dry-run returns a diff the panel can show before apply
-- [ ] Event or log stream function that can feed SSE later
-- [ ] Audit log entries accept an actor name (panel username) as well as the Linux user
+- [x] Audit: list every TUI action and whether it has a CLI command with `--json`; gaps are in the table below
+- [x] Close the `--json` gaps (CLI first, rule 3)
+- [x] Move validation and rendering found in `internal/tui/*_screen.go` down into `internal/<feature>`
+- [x] Review-step text produced by a function, not built in the TUI: `internal/summary`
+- [x] Structured `Result` type (`ok`, `message`, `warnings`): `internal/result` (see note 1)
+- [x] One-writer lock inside the safety pipeline: `internal/lock`
+- [x] Dry-run returns a diff the panel can show before apply: `snippet.Plan.Planned()`
+- [x] Event or log stream function that can feed SSE later: `logs.Follow`
+- [x] Audit log entries accept an actor name (panel username) as well as the Linux user
 
 **Done when**
-- [ ] `make test` and `make lint` pass
-- [ ] TUI and CLI behave as before (manual check of the main wizards)
-- [ ] New tests cover `Result`, the lock (two writers, one waits or fails clearly) and the dry-run diff
+- [x] `make test` and `make lint` pass (also `go test -race ./...`)
+- [x] TUI and CLI behave as before (TUI smoke tests pass; the TUI now calls the same services)
+- [x] New tests cover `Result`, the lock (two writers, one waits or fails clearly) and the dry-run diff
+
+### What changed
+
+| Piece | Where |
+|---|---|
+| Write lock (`flock`, also between processes), `ErrBusy` | `internal/lock`, wired in `app.Build` to `hosts`, `snippet.Writer`, `errorpages`, `accesslist`, `certops` |
+| Audit actor: `audit.WithWho(ctx, Who{Panel, Role, IP})`, `audit.NewEntry(ctx, ...)`; log line gets `panel=... \| role=... \| ip=...` | `internal/audit` |
+| Access lists now audited and locked (they were neither) | `internal/accesslist/service.go` |
+| Certificate renew and wildcard moved out of the TUI | `internal/certops` |
+| Dry-run diff as data | `snippet.Plan.Planned()`; the CLI uses it too |
+| Review text | `internal/summary`; `internal/tui/summary.go` is now a thin adapter |
+| Live log follow with rotation handling | `logs.Follow` |
+
+Notes
+1. `Result` exists and is tested, but the services still return `error` plus their own result types
+   (`ApplyResult`, ...). Rewriting every signature now would churn the TUI and CLI for no gain. The panel
+   handler layer maps `(value, error)` to `Result` with `result.FromError`. Revisit only if a service
+   needs to return warnings.
+2. The audit actor travels in the `context`, so no service signature changed. Services that do not take
+   a `context` (IP list, rate limit, ... use `snippet.Writer`, which does) are covered through the writer.
+3. `hosts.Service` takes the lock per operation. Methods that call each other (none do today) must not
+   take it twice: `flock` on a second file descriptor in the same process would deadlock until `ErrBusy`.
+
+### TUI vs CLI audit
+
+CLI = a `gonix ...` command; "json" = it supports `--json`.
+
+| TUI screen | CLI | Gap |
+|---|---|---|
+| Add New Host, Manage Hosts (edit, enable, delete, locations, redirect, maintenance, adopt) | `host add/set/enable/disable/delete/path/fix-names`, `adopt` | none |
+| Certificates: list | `cert list` | none |
+| Certificates: renew (certbot) | `cert renew` | **closed** |
+| Certificates: wildcard issue/renew | `cert wildcard` (token on stdin) | **closed** |
+| Certificates: delete a certificate | none | open, see below |
+| Nginx Status | `nginx status/test/reload` | none |
+| Access Lists | `accesslist list` only | **closed**: `create`, `delete`, `user add/passwd/remove` (passwords on stdin) |
+| IP Access Lists, Real Client IP, Country Blocking, Rate Limits, Upstream Groups, Stream Proxies | full set | none |
+| Error Pages | `errorpages list` only | **closed**: `create`, `update`, `delete` |
+| Config Check, History, Monitoring (exporter), Updates | `check`, `history`, `exporter`, `update` | none |
+| Settings | none (reads `gonix.yaml`) | open, see below |
+| Lab | none | open, see below |
+
+Left open on purpose (decided not to add a CLI before the panel needs it):
+- Certificate delete, Settings editing and Lab: the panel screens for these come in phase 6 and 7. Add the CLI
+  command in the same commit as the endpoint, so the rule "CLI first" still holds.
+- `mcp` tools map to CLI commands; the new commands are not in the MCP tool list yet.
 
 ---
 
