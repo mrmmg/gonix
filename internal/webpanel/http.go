@@ -35,6 +35,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/v1/auth/logout", s.authed(http.HandlerFunc(s.handleLogout), true))
 	mux.Handle("GET /api/v1/auth/me", s.authed(http.HandlerFunc(s.handleMe), true))
 	mux.Handle("POST /api/v1/auth/password", s.authed(http.HandlerFunc(s.handlePassword), true))
+	for _, rt := range s.apiRoutes() {
+		mux.Handle(rt.pattern, s.authed(rt.h, false))
+	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { writeErr(w, 404, "not found") })
 	mux.Handle("/", staticHandler())
 	return s.secure(s.guard(mux))

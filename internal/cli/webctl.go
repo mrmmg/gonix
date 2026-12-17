@@ -205,6 +205,14 @@ func webServe(e *env, args []string) error {
 	if err != nil {
 		return err
 	}
+	// The same services the TUI and the CLI use, so the panel never has a
+	// second way to read or change nginx.
+	svc, err := mcpBuild(e.cfgPath)
+	if err != nil {
+		return err
+	}
+	svc.Audit.Actor = "web"
+	srv.SetBackend(svc)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return srv.Run(ctx)

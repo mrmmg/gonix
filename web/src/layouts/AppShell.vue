@@ -17,18 +17,18 @@ const router = useRouter()
 // phases; an entry without a route is shown disabled so the shell is final.
 const groups = [
   { title: "Overview", items: [{ name: "Dashboard", icon: icons.IconDashboard, to: "/" }] },
-  { title: "Sites", items: [{ name: "Hosts", icon: icons.IconHosts }, { name: "Certificates", icon: icons.IconCertificate }] },
+  { title: "Sites", items: [{ name: "Hosts", icon: icons.IconHosts, to: "/hosts" }, { name: "Certificates", icon: icons.IconCertificate, to: "/certificates" }] },
   { title: "Access", items: [
-    { name: "Access Lists", icon: icons.IconAccessList }, { name: "IP Lists", icon: icons.IconIpList },
-    { name: "Country Blocking", icon: icons.IconCountry }, { name: "Real Client IP", icon: icons.IconRealIp },
+    { name: "Access Lists", icon: icons.IconAccessList, to: "/access-lists" }, { name: "IP Lists", icon: icons.IconIpList, to: "/ip-lists" },
+    { name: "Country Blocking", icon: icons.IconCountry, to: "/country-lists" }, { name: "Real Client IP", icon: icons.IconRealIp, to: "/real-ip" },
   ] },
   { title: "Traffic", items: [
-    { name: "Rate Limits", icon: icons.IconRateLimit }, { name: "Upstream Groups", icon: icons.IconUpstream },
-    { name: "Stream Proxies", icon: icons.IconStream }, { name: "Error Pages", icon: icons.IconErrorPage },
+    { name: "Rate Limits", icon: icons.IconRateLimit, to: "/rate-limits" }, { name: "Upstream Groups", icon: icons.IconUpstream, to: "/upstreams" },
+    { name: "Stream Proxies", icon: icons.IconStream, to: "/streams" }, { name: "Error Pages", icon: icons.IconErrorPage, to: "/error-pages" },
   ] },
   { title: "Operations", items: [
-    { name: "Logs", icon: icons.IconLogs }, { name: "Config Check", icon: icons.IconConfigCheck },
-    { name: "History", icon: icons.IconHistory }, { name: "Monitoring", icon: icons.IconMonitoring }, { name: "Nginx Status", icon: icons.IconNginx },
+    { name: "Logs", icon: icons.IconLogs, to: "/logs" }, { name: "Config Check", icon: icons.IconConfigCheck, to: "/check" },
+    { name: "History", icon: icons.IconHistory, to: "/history" }, { name: "Monitoring", icon: icons.IconMonitoring, to: "/monitoring" }, { name: "Nginx Status", icon: icons.IconNginx, to: "/nginx" },
   ] },
   { title: "System", items: [
     { name: "Export & Import", icon: icons.IconTransfer }, { name: "Updates", icon: icons.IconUpdates },
@@ -57,7 +57,7 @@ async function signOut() {
           <template v-for="i in g.items" :key="i.name">
             <RouterLink v-if="i.to" :to="i.to"
               class="flex h-[34px] items-center gap-2.5 rounded-input px-3 text-[14px] no-underline"
-              :class="route.path === i.to ? 'bg-accent-soft font-semibold text-accent-dark' : 'text-muted hover:bg-surface-alt'">
+              :class="route.path === i.to || (i.to !== '/' && route.path.startsWith(i.to + '/')) ? 'bg-accent-soft font-semibold text-accent-dark' : 'text-muted hover:bg-surface-alt'">
               <component :is="i.icon" class="size-[18px]" aria-hidden="true" /> {{ i.name }}
             </RouterLink>
             <span v-else class="flex h-[34px] cursor-not-allowed items-center gap-2.5 px-3 text-[14px] text-faint" aria-disabled="true" title="Coming in a later phase">

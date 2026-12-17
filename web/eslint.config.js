@@ -12,6 +12,8 @@ export default [
     languageOptions: { parserOptions: { parser: tseslint.parser } },
   },
   {
+    // Browser APIs the app uses that ESLint's core globals do not list.
+    languageOptions: { globals: { EventSource: "readonly" } },
     rules: {
       "vue/multi-word-component-names": "off",
       "vue/max-attributes-per-line": "off",

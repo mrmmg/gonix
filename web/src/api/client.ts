@@ -52,7 +52,30 @@ async function request<T>(method: string, path: string, body?: unknown, opts: { 
   throw new ApiError(res.status, message, Number(res.headers.get("Retry-After") || 0))
 }
 
+import type * as T from "@/api/schema"
+
 export const api = {
+  hosts: () => request<T.Host[]>("GET", "/hosts"),
+  host: (name: string) => request<T.Host>("GET", "/hosts/" + encodeURIComponent(name)),
+  hostConfig: (name: string) => request<T.HostConfig>("GET", "/hosts/" + encodeURIComponent(name) + "/config"),
+  hostLogs: (name: string, kind: "access" | "error", lines = 200) =>
+    request<T.HostLogs>("GET", `/hosts/${encodeURIComponent(name)}/logs?kind=${kind}&lines=${lines}`),
+  certificates: () => request<T.Certificate[]>("GET", "/certificates"),
+  accessLists: () => request<T.AccessList[]>("GET", "/access-lists"),
+  ipLists: () => request<T.IPList[]>("GET", "/ip-lists"),
+  countryLists: () => request<T.Countries>("GET", "/country-lists"),
+  realIp: () => request<T.RealIP>("GET", "/real-ip"),
+  rateLimits: () => request<T.RateLimit[]>("GET", "/rate-limits"),
+  upstreams: () => request<T.UpstreamGroup[]>("GET", "/upstreams"),
+  streams: () => request<T.Streams>("GET", "/streams"),
+  errorPages: () => request<T.ErrorPages[]>("GET", "/error-pages"),
+  check: () => request<T.Check>("GET", "/check"),
+  history: () => request<T.History>("GET", "/history"),
+  commit: (hash: string) => request<T.CommitDiff>("GET", "/history/" + encodeURIComponent(hash)),
+  monitoring: () => request<T.Monitoring>("GET", "/monitoring"),
+  nginx: () => request<T.NginxStatus>("GET", "/nginx"),
+  settings: () => request<T.Settings>("GET", "/settings"),
+
   me: () => request<Me>("GET", "/auth/me", undefined, { quiet401: true }),
   login: (username: string, password: string, code: string) => request<Me>("POST", "/auth/login", { username, password, code }, { quiet401: true }),
   logout: () => request<{ ok: true }>("POST", "/auth/logout"),

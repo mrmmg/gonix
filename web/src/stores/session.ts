@@ -15,6 +15,8 @@ export const useSession = defineStore("session", () => {
   let timer: ReturnType<typeof setInterval> | undefined
 
   const isAdmin = computed(() => me.value?.role === "admin")
+  /** Write controls are shown disabled, with VIEWER_HINT, when this is false. */
+  const canWrite = computed(() => isAdmin.value)
   const expiring = computed(() => me.value !== null && secondsLeft.value <= WARN_AT && secondsLeft.value > 0)
 
   function stop() {
@@ -74,7 +76,7 @@ export const useSession = defineStore("session", () => {
     if (me.value) me.value = { ...me.value, must_change_password: false }
   }
 
-  return { me, loaded, closed, expired, secondsLeft, isAdmin, expiring, load, login, logout, expire, passwordChanged }
+  return { me, loaded, closed, expired, secondsLeft, isAdmin, canWrite, expiring, load, login, logout, expire, passwordChanged }
 })
 
 export function formatLeft(total: number): string {

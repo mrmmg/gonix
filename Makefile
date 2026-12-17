@@ -29,6 +29,9 @@ build-web:
 	go build -tags web -o $(BINARY) $(CMD_PATH)
 
 .PHONY: web-check
+api-types:
+	./scripts/gen-api-types.sh
+
 web-check:
 	cd web && npm run typecheck && npm run lint && npm test
 

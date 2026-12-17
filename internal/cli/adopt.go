@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mrmmg/gonix/internal/certificates"
 	"github.com/mrmmg/gonix/internal/hosts"
 	"github.com/mrmmg/gonix/internal/nginx"
 )
@@ -22,25 +21,6 @@ func init() {
 		command{path: "adopt release", args: "<domain>", summary: "Stop managing an adopted host file (its content is kept)",
 			write: true, run: adoptRelease},
 	)
-}
-
-type certbotJSON struct {
-	Name          string   `json:"name"`
-	RenewalFile   string   `json:"renewal_file"`
-	Authenticator string   `json:"authenticator,omitempty"`
-	Installer     string   `json:"installer,omitempty"`
-	Notes         []string `json:"notes,omitempty"`
-}
-
-func toCertbotJSON(certPath string) *certbotJSON {
-	if certPath == "" {
-		return nil
-	}
-	l, ok := certificates.CertbotLineage(certPath)
-	if !ok {
-		return nil
-	}
-	return &certbotJSON{l.Name, l.RenewalFile, l.Authenticator, l.Installer, l.Notes()}
 }
 
 type adoptedJSON struct {

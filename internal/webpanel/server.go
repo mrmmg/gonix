@@ -54,6 +54,9 @@ type Server struct {
 	shutOnce   sync.Once
 
 	allow, trusted []netip.Prefix
+
+	// be is the data behind the API; nil leaves only the session routes.
+	be *Backend
 }
 
 // New creates a Server. store should be opened ReadOnly.

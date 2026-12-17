@@ -62,3 +62,19 @@ describe("api client", () => {
     await expect(api.me()).rejects.toMatchObject({ status: 0 })
   })
 })
+
+describe("read endpoints", () => {
+  it("send GET without the write header and encode the host name", async () => {
+    const calls: { url: string; init: RequestInit }[] = []
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      calls.push({ url, init })
+      return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } })
+    })
+    await api.hosts()
+    await api.hostConfig("a b/../c")
+    expect(calls[0].url).toBe("/api/v1/hosts")
+    expect((calls[0].init.headers as Record<string, string>)["X-GoNix-Request"]).toBeUndefined()
+    expect(calls[1].url).toBe("/api/v1/hosts/a%20b%2F..%2Fc/config")
+    vi.unstubAllGlobals()
+  })
+})

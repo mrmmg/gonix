@@ -227,3 +227,15 @@ func (s *sessions) capExpiry(end time.Time) {
 		}
 	}
 }
+
+// alive reports whether the token still names a session that has not
+// expired. It does not remove anything; lookup does that on the next request.
+func (s *sessions) alive(token string, now time.Time) bool {
+	if token == "" {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ss := s.byHash[hashToken(token)]
+	return ss != nil && now.Before(ss.Expires)
+}
