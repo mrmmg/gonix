@@ -144,52 +144,79 @@ No HTTP in this package.
 
 ## Phase 2: Server and security skeleton (`internal/webpanel`)
 
+**Status: done.**
+
 Only login and logout endpoints. No feature endpoints yet.
 
 **Config**
-- [ ] `web:` section in `gonix.yaml` (`enabled`, `always_on`, `window`, `session`, `listen`, `hostname`, `allow`, `require_open_token`)
-- [ ] Validation fails (nothing applied) when `window` or `session` is over 60m, when `listen` is `0.0.0.0`, `::` or a public address, or when `enabled` is true with no enabled admin
+- [x] `web:` section in `gonix.yaml` (`enabled`, `always_on`, `window`, `session`, `listen`, `hostname`, `allow`, `require_open_token`)
+- [x] Validation fails (nothing applied) when `window` or `session` is over 60m, when `listen` is `0.0.0.0`, `::` or a public address, or when `enabled` is true with no enabled admin
 
 **Server**
-- [ ] Unix socket `/run/gonix/web.sock` (`0600`) as the default listener
-- [ ] Optional TCP only on loopback and private ranges, hard-checked at startup
-- [ ] Host header allowlist; client CIDR allowlist; `X-Forwarded-For` trusted only from the proxy peer
-- [ ] Request size limits and timeouts on every handler
-- [ ] Security headers (CSP, `nosniff`, `Referrer-Policy`, `Cache-Control: no-store` on API)
+- [x] Unix socket `/run/gonix/web.sock` (`0600`) as the default listener
+- [x] Optional TCP only on loopback and private ranges, hard-checked at startup
+- [x] Host header allowlist; client CIDR allowlist; `X-Forwarded-For` trusted only from the proxy peer
+- [x] Request size limits and timeouts on every handler
+- [x] Security headers (CSP, `nosniff`, `Referrer-Policy`, `Cache-Control: no-store` on API)
 
 **Auth and sessions**
-- [ ] `POST /api/v1/auth/login` (username, password, TOTP or recovery code) with generic errors
-- [ ] `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`
-- [ ] Session token: 256 bits, `__Host-` cookie, `HttpOnly`, `Secure`, `SameSite=Strict`; only the hash is stored
-- [ ] Sessions in memory only; absolute lifetime, default 15 min, hard cap 60 min in code
-- [ ] One session per user (behaviour from decision #23)
-- [ ] Session bound to client IP and User-Agent hash
-- [ ] CSRF: Origin check plus a required custom header on non-GET requests
-- [ ] Rate limit and lockout per IP and per username (memory)
-- [ ] `must_change_password` flow and own-password change endpoint
-- [ ] Role check in one middleware; viewer gets 403 on any non-GET
-- [ ] Audit entries for login, failed login, logout, lockout, expiry (panel username, role, IP)
+- [x] `POST /api/v1/auth/login` (username, password, TOTP or recovery code) with generic errors
+- [x] `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`
+- [x] Session token: 256 bits, `__Host-` cookie, `HttpOnly`, `Secure`, `SameSite=Strict`; only the hash is stored
+- [x] Sessions in memory only; absolute lifetime, default 15 min, hard cap 60 min in code
+- [x] One session per user (behaviour from decision #23)
+- [x] Session bound to client IP and User-Agent hash
+- [x] CSRF: Origin check plus a required custom header on non-GET requests
+- [x] Rate limit and lockout per IP and per username (memory)
+- [x] `must_change_password` flow and own-password change endpoint
+- [x] Role check in one middleware; viewer gets 403 on any non-GET
+- [x] Audit entries for login, failed login, logout, lockout, expiry (panel username, role, IP)
 
 **Window and control**
-- [ ] States `disabled`, `enabled`, `open`; window timer closes the server and ends all sessions
-- [ ] Control socket `/run/gonix/web-ctl.sock` (`0600`)
-- [ ] `gonix web enable|disable|open [--for]|close|status|sessions [kill <user>]` with `--json`
-- [ ] `open` refuses over 60 minutes; re-running `open` resets the end time (still capped)
-- [ ] If decision #24 is yes: single-use open token, burned on first use
-- [ ] `gonix web serve --dev` refuses anything except loopback
-- [ ] Stub embed (`//go:build !web`) shows a "panel not built" page
+- [x] States `disabled`, `enabled`, `open`; window timer closes the server and ends all sessions
+- [x] Control socket `/run/gonix/web-ctl.sock` (`0600`)
+- [x] `gonix web enable|disable|open [--for]|close|status|sessions [kill <user>]` with `--json`
+- [x] `open` refuses over 60 minutes; re-running `open` resets the end time (still capped)
+- [x] If decision #24 is yes: single-use open token, burned on first use
+- [x] `gonix web serve --dev` refuses anything except loopback
+- [x] Stub embed (`//go:build !web`) shows a "panel not built" page
 
 **Done when** (scripted `curl` tests with real output)
-- [ ] Login with a correct TOTP works; wrong password, wrong code and unknown user give the same error
-- [ ] A replayed TOTP code is refused
-- [ ] A second login for the same user is handled as decided (#23)
-- [ ] A session ends at its limit; a request after that returns 401
-- [ ] A session from another IP or User-Agent is refused
-- [ ] A write-method request without the custom header or with a wrong Origin is refused
-- [ ] Starting with `0.0.0.0`, `::` or a public IP fails; `session: 61m` fails
-- [ ] With the window closed, only the closed page is served
-- [ ] `go test -race ./internal/webpanel/...` passes
-- [ ] A negative control: remove one protection in a test build and confirm the matching test fails
+- [x] Login with a correct TOTP works; wrong password, wrong code and unknown user give the same error
+- [x] A replayed TOTP code is refused
+- [x] A second login for the same user is handled as decided (#23)
+- [x] A session ends at its limit; a request after that returns 401
+- [x] A session from another IP or User-Agent is refused
+- [x] A write-method request without the custom header or with a wrong Origin is refused
+- [x] Starting with `0.0.0.0`, `::` or a public IP fails; `session: 61m` fails
+- [x] With the window closed, only the closed page is served
+- [x] `go test -race ./internal/webpanel/...` passes
+- [x] A negative control: remove one protection in a test build and confirm the matching test fails
+
+### Notes
+
+- Code: `internal/config/web.go` (the `web:` section and the hard listen check), `internal/config/webpatch.go`
+  (`SaveWeb` rewrites only `web:` and keeps comments), `internal/webpanel/{server,http,sessions,limiter,run,control}.go`,
+  `internal/cli/webctl.go`.
+- Decisions applied: #23 reject a second login (409, the first session is not touched), #24 open token is
+  off by default (`require_open_token`), #25 absolute lifetime.
+- A session also ends when the window ends (`capExpiry`), and `Open` again with a shorter window shortens live sessions.
+- A request that arrives over a Unix socket is the proxy by definition; `X-Forwarded-For` is read from its
+  **right-hand** end, where nginx appended the client, so a forged left entry changes nothing. Over TCP the peer must be in
+  `web.trusted_proxies` (default loopback) or its header is ignored.
+- Lockout: 5 free failures, then 30 s doubling up to 15 min, per IP and per username (memory). Own-password change has its own counter.
+- The login API returns one message and 401 for every credential failure; a locked key returns 429 with `Retry-After`.
+- `web serve` is started detached by `web open` when nothing answers on the control socket.
+- New `write: true` flag on every `web` command that changes state, so `--dry-run` works for them.
+- Audit: `web_login`, `web_login_failed`, `web_login_rejected`, `web_lockout`, `web_logout`, `web_session_expired`,
+  `web_session_ended`, `web_panel_opened/closed/enabled/disabled`, `web_password_changed`. None holds a secret.
+  `audit.Entry` fields are now cleaned of `|` and newlines, so a request can not forge a log field.
+- **Negative controls (run by hand, then restored):** removing the custom-header check, the Origin check, the
+  IP and User-Agent binding, the viewer write rule, the must-change gate, the one-session rule, the Host check,
+  the closed-window gate or the expiry check each made the matching test fail.
+- Not in this phase: the `nginx` vhost that fronts the socket (phase 4), the frontend (phase 3) and any feature
+  endpoint (phase 5+). `webpanel.Server.authed(handler, selfService=false)` is the wrapper phase 5 and 6 use for
+  their routes; `TestViewerCannotWrite` already proves it refuses a viewer on every non-GET method.
 
 ---
 
