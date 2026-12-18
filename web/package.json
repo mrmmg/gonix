@@ -12,9 +12,7 @@
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.2",
-    "@primeuix/themes": "1.2.5",
     "pinia": "^4.1.1",
-    "primevue": "4.5.5",
     "vue": "^3.5.47",
     "vue-router": "^5.7.3"
   },

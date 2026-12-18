@@ -92,7 +92,7 @@ async function done(m: string) { notice.value = m; await reload() }
           <label for="lab-include" class="text-[13px] font-semibold text-text">How nginx.conf loads sites-enabled</label>
           <Select id="lab-include" v-model="f.include" :options="(data?.includes ?? []).map((i) => ({ label: i.title, value: i.id }))" />
         </div>
-        <label class="flex items-center gap-2 text-[14px] text-text"><input v-model="f.samples" type="checkbox" class="size-4" /> Add one test host of every kind</label>
+        <label class="flex items-center gap-2 text-[14px] text-text"><input v-model="f.samples" type="checkbox" class="check" /> Add one test host of every kind</label>
       </form>
       <form v-else-if="act === 'host'" class="flex flex-col gap-4" @submit.prevent>
         <div class="flex flex-col gap-1.5">

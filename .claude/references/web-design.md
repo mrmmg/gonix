@@ -91,6 +91,15 @@ IconButton 32 · Badge (optional dot) · Toggle 36x20 · Checkbox 18 · Radio 18
 or error) · Select · Search · Segmented control · Tabs (underline) · Card · Callout · Stat tile ·
 Table (header + rows) · Stepper · Modal · Key/value row · Setting row (title, description, control).
 
+### In code (`web/src/components/`)
+No UI library: PrimeVue 5 needs a licence key and 4.x is frozen, so it was removed. Every component is ours,
+built on native elements and the tokens in `styles/theme.css`.
+- `Button` (`variant`, `size`, `loading`), `Field` (text or password with show/hide), `Select` (`<select>`),
+  `Modal` (`<dialog>`), `Tabs` (arrow keys), `Table` (header, rows, empty state; no sorting or paging, the design has none).
+- Form controls share the `.control` class (input, select, textarea, number) and `.check` (checkbox, radio) in `theme.css`.
+  Change the look there, not per page.
+- Not built yet: Toggle 36x20 and Segmented control (pages use a checkbox for now). Build them as components, not per page.
+
 ## Icons: Tabler Icons
 Chosen over Phosphor and Bootstrap: 24 px grid, **2 px round stroke**, matches the thin-border look and is
 free (MIT). Source: `https://api.iconify.design/tabler.json` (browse `https://icon-sets.iconify.design/tabler/`).

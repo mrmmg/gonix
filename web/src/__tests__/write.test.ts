@@ -63,11 +63,12 @@ describe("ActionDialog", () => {
     const { mount } = await import("@vue/test-utils")
     const { default: Dialog } = await import("@/components/ActionDialog.vue")
     const { createPinia } = await import("pinia")
-    const { default: PrimeVue } = await import("primevue/config")
-    // PrimeVue draws the dialog into document.body, so read the buttons from there.
+    // The dialog is a native <dialog>; jsdom has no showModal, so stub it.
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", "") }
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute("open") }
     const labels = async (props: Record<string, unknown>) => {
       document.body.innerHTML = ""
-      const w = mount(Dialog, { props: { open: true, title: "t", method: "POST", path: "/x", ...props }, global: { plugins: [createPinia(), PrimeVue] }, attachTo: document.body })
+      const w = mount(Dialog, { props: { open: true, title: "t", method: "POST", path: "/x", ...props }, global: { plugins: [createPinia()] }, attachTo: document.body })
       await new Promise((r) => setTimeout(r, 50))
       const out = [...document.body.querySelectorAll("button")].map((b) => b.textContent?.trim() ?? "")
       w.unmount()

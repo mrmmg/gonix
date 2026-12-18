@@ -7,7 +7,7 @@
 | Build | Vite |
 | Framework | Vue 3, `<script setup lang="ts">` |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`, tokens in CSS `@theme`, no JS config file) |
-| Components | PrimeVue (unstyled or themed to our tokens, import components one by one, no global registration) |
+| Components | Our own (native elements + Tailwind tokens), no UI library |
 | State | Pinia |
 | Routing | vue-router |
 | Icons | `unplugin-icons` + `@iconify-json/tabler`, one shared file (below) |
@@ -65,11 +65,10 @@ internal/webpanel/
 
 ### Size
 
-Not a concern. A Vue 3 + router + Pinia + Tailwind build is roughly 150 to 400 KB gzipped; PrimeVue adds only what is imported.
+Not a concern. A Vue 3 + router + Pinia + Tailwind build is roughly 150 to 400 KB gzipped.
 Icons are inline SVG. `go:embed` data is read-only and is not loaded into memory until served. The binary is already ~10 to 20 MB.
 Keep it lean anyway:
 - Lazy-load routes.
-- Import PrimeVue components individually.
 - No chart or code-editor library unless a screen truly needs it.
 - Pre-compress at build time (`.br` or `.gz` next to each file); Go serves the compressed file with `Content-Encoding` and the right `Vary`.
 
@@ -105,7 +104,7 @@ web/
     layouts/                AppShell.vue (sidebar + top bar), AuthLayout.vue
     pages/                  one folder per sidebar entry
     components/             Button, Field, Badge, Callout, StatTile, ... (generic, slot-based)
-    styles/                 theme.css (@theme tokens), primevue.ts (preset)
+    styles/                 theme.css (@theme tokens, .control/.check)
 ```
 
 Conventions (match the owner's other projects): `<script setup lang="ts">`, sorted imports, generic components with slots rather than baked-in props.

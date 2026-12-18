@@ -256,7 +256,7 @@ Only login and logout endpoints. No feature endpoints yet.
 
 ### Decisions and surprises
 
-- **PrimeVue is pinned to 4.5.5 (MIT), not 5.x.** PrimeVue 5 is under the commercial PrimeUI licence (free for small
+- **PrimeVue was pinned to 4.5.5 (MIT), not 5.x, and later removed entirely (own components).** PrimeVue 5 is under the commercial PrimeUI licence (free for small
   organisations after confirming eligibility, and it draws an "Invalid PrimeUI License" watermark without a key). Decision #6
   says "use PrimeVue"; v4 keeps that and keeps the project free of a licence key. Moving to 5 later is a licensing
   choice for the owner, not a code change. `@primeuix/themes` is pinned to 1.2.5 for the same reason.

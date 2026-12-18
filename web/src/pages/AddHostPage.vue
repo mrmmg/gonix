@@ -89,7 +89,7 @@ async function create() {
         <div class="flex flex-col gap-1.5"><label for="h-mode" class="text-[13px] font-semibold text-text">What does it do?</label><Select id="h-mode" v-model="f.mode" :options="modes" /></div>
         <template v-if="f.mode === 'proxy'">
           <Field id="h-up" v-model="f.upstream" label="Send requests to" hint="e.g. http://127.0.0.1:3000" />
-          <label class="flex items-center gap-2 text-[14px] text-text"><input v-model="f.websocket" type="checkbox" class="size-4" /> WebSocket support</label>
+          <label class="flex items-center gap-2 text-[14px] text-text"><input v-model="f.websocket" type="checkbox" class="check" /> WebSocket support</label>
         </template>
         <Field v-else-if="f.mode === 'static'" id="h-root" v-model="f.root" label="Folder to serve" hint="e.g. /var/www/shop" />
         <Field v-else id="h-redir" v-model="f.redirect" label="Redirect to" hint="e.g. https://example.com" />
@@ -103,7 +103,7 @@ async function create() {
       <template v-else-if="step === 3">
         <div class="flex flex-col gap-1.5"><label for="h-ip" class="text-[13px] font-semibold text-text">IP list</label><Select id="h-ip" v-model="f.ip_list" :options="ipLists" /></div>
         <div class="flex flex-col gap-1.5"><label for="h-rl" class="text-[13px] font-semibold text-text">Rate limit</label><Select id="h-rl" v-model="f.rate_limit" :options="limits" /></div>
-        <label class="flex items-center gap-2 text-[14px] text-text"><input v-model="f.disabled" type="checkbox" class="size-4" /> Create it switched off</label>
+        <label class="flex items-center gap-2 text-[14px] text-text"><input v-model="f.disabled" type="checkbox" class="check" /> Create it switched off</label>
       </template>
       <template v-else>
         <p class="m-0 text-[14px] text-muted">This is exactly what will be written. Nothing has changed yet.</p>

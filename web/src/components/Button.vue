@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import PButton from "primevue/button"
 import { computed } from "vue"
 
 const props = withDefaults(defineProps<{
@@ -10,20 +9,24 @@ const props = withDefaults(defineProps<{
   disabled?: boolean
 }>(), { variant: "primary", size: "md", type: "button" })
 
-const classes = computed(() => ({
-  "!h-10": props.size === "md",
-  "!h-8 !text-[13px]": props.size === "sm",
-  "!rounded-input !font-semibold !px-4 !shadow-none": true,
-  "!bg-accent !border-accent hover:!bg-accent-dark !text-white": props.variant === "primary",
-  "!bg-surface !border-border-input !text-text-body hover:!bg-surface-alt": props.variant === "secondary",
-  "!bg-danger !border-danger !text-white hover:!bg-danger-dark": props.variant === "danger",
-  "!bg-surface !border-bad-border !text-danger-dark hover:!bg-bad-bg": props.variant === "danger-outline",
-  "!bg-transparent !border-transparent !text-muted hover:!bg-neutral-bg": props.variant === "ghost",
-}))
+const classes = computed(() => [
+  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-input border font-semibold",
+  "disabled:cursor-not-allowed disabled:opacity-50",
+  props.size === "md" ? "h-10 px-4 text-[14px]" : "h-8 px-3 text-[13px]",
+  {
+    primary: "border-accent bg-accent text-white hover:bg-accent-dark",
+    secondary: "border-border-input bg-surface text-text-body hover:bg-surface-alt",
+    danger: "border-danger bg-danger text-white hover:bg-danger-dark",
+    "danger-outline": "border-bad-border bg-surface text-danger-dark hover:bg-bad-bg",
+    ghost: "border-transparent bg-transparent text-muted hover:bg-neutral-bg",
+  }[props.variant],
+])
 </script>
 
 <template>
-  <PButton :type="type" :loading="loading" :disabled="disabled || loading" :class="classes">
-    <span class="inline-flex items-center gap-2"><slot name="icon" /><span><slot /></span></span>
-  </PButton>
+  <button :type="type" :disabled="disabled || loading" :aria-busy="loading || undefined" :class="classes">
+    <span v-if="loading" class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+    <slot v-else name="icon" />
+    <span><slot /></span>
+  </button>
 </template>

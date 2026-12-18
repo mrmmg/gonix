@@ -2,7 +2,7 @@
 
 The visual system (colours, type, layout, 48 screens, icon table) is already defined in
 `../../references/web-design.md` (Version 1: light sidebar, indigo, tables). This file does not repeat it.
-It covers how that system is **implemented** in Vue/Tailwind/PrimeVue, and the **new screens** the security design adds.
+It covers how that system is **implemented** in Vue/Tailwind, and the **new screens** the security design adds.
 
 ## Tokens in code
 
@@ -42,13 +42,12 @@ Rules:
   Build with tokens only (no hard-coded hex in components), so dark mode can be added later by redefining the variables.
 - Font: Inter bundled locally (no Google Fonts request; the panel's CSP allows only `'self'`).
 
-## PrimeVue
+## Components (no UI library)
 
-- Use PrimeVue in **unstyled/pass-through mode or a custom preset** so it takes our tokens, not a stock theme.
-  Final choice is made when the first components are built; the requirement is that no PrimeVue default colour is visible.
-- Import each component where it is used. No global registration, no auto-import plugin.
-- Wrap PrimeVue pieces in our own generic components (`Button`, `Field`, `Select`, `Modal`, `Table`) so the rest of the app
-  never imports PrimeVue directly. Replacing a component later is then a one-file change.
+- PrimeVue was removed: v5 needs a licence key, v4 is frozen. The panel has no component library.
+- Our own components in `src/components/` (`Button`, `Field`, `Select`, `Modal`, `Tabs`, `Table`) use native elements
+  (`<button>`, `<input>`, `<select>`, `<dialog>`, `<table>`) styled with Tailwind and the tokens in `theme.css`.
+- Form controls share one look through the `.control` and `.check` classes in `theme.css`; change them there.
 - Components are **generic with slots** (title, actions, footer), not components with baked-in buttons.
 
 ## Components

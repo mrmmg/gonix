@@ -97,7 +97,7 @@ const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : [])
         <template v-for="c in def.columns" :key="c.key" #[c.key]="{ row, value }">
           <Chips v-if="Array.isArray(value)" :items="asList(value)" />
           <Badge v-else-if="c.key === 'enabled'" :kind="value ? 'ok' : 'neutral'" dot>{{ value ? "Enabled" : "Disabled" }}</Badge>
-          <span v-else>{{ value ?? row[c.key] }}</span>
+          <span v-else>{{ value ?? (row as Record<string, unknown>)[c.key] }}</span>
         </template>
       </Table>
     </PageState>

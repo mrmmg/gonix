@@ -12,7 +12,7 @@ Decided now because the TUI and CLI are mature. Nothing here is built yet.
 | `access-flow.md` | How an admin enables, opens, uses and closes the panel: window, token, session |
 | `users.md` | Admin accounts: storage, data model, roles, the user manager (CLI and TUI) |
 | `frontend.md` | Stack, embedding in the binary, repo layout, dev workflow, icons, API contract |
-| `design-system.md` | Frontend design system: tokens, PrimeVue theming, components, new screens |
+| `design-system.md` | Frontend design system: tokens, components, new screens |
 | `prep-work.md` | Checklist of TUI/CLI work to finish before building |
 | `phases.md` | Implementation phases 0 to 8, each with a checklist and exit criteria |
 
@@ -52,7 +52,7 @@ Status: **Decided** = the owner said so. **Agreed** = proposed in discussion, th
 | 3 | Visual design is Version 1 (light sidebar, indigo, tables) | Decided |
 | 4 | Frontend: Vite, Vue 3, Tailwind v4, TypeScript | Decided |
 | 5 | Icons: `unplugin-icons` + `@iconify-json/tabler`, one shared `src/lib/icons.ts` (same method as `ticketing`), no auto-import resolver | Decided |
-| 6 | Use PrimeVue, Pinia and vue-router | Decided |
+| 6 | Pinia and vue-router, **own components, no UI library** (PrimeVue 5 needs a licence key, 4.x is frozen; removed) | Decided |
 | 7 | **Embed the built frontend in the binary** (`go:embed`), not served from a directory | Decided |
 | 8 | The panel is **disabled by default**; an admin must enable it explicitly | Decided |
 | 9 | Served behind nginx with HTTPS; never on `0.0.0.0`; only localhost or private ranges | Decided |

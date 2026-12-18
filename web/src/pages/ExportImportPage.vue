@@ -82,7 +82,7 @@ const apply = () => run(async () => {
             <label class="text-[13px] font-semibold text-text" for="import-file">Export file</label>
             <input id="import-file" type="file" accept=".gz,.tgz,application/gzip" :disabled="!session.canWrite" @change="pick" />
             <label class="flex items-center gap-2 text-[14px] text-text">
-              <input v-model="overwrite" type="checkbox" class="size-4" :disabled="!session.canWrite" /> Replace files that differ
+              <input v-model="overwrite" type="checkbox" class="check" :disabled="!session.canWrite" /> Replace files that differ
             </label>
             <span :title="session.canWrite ? undefined : 'Viewers cannot change settings'" class="inline-flex">
               <Button :disabled="!session.canWrite || !file" :loading="busy" @click="review">Review</Button>

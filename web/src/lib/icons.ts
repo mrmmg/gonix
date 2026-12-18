@@ -52,3 +52,7 @@ export { default as IconClock } from "~icons/tabler/clock"
 export { default as IconClosed } from "~icons/tabler/clock-pause"
 export { default as IconViewer } from "~icons/tabler/eye"
 export { default as IconAdmin } from "~icons/tabler/shield-check"
+
+// Password field
+export { default as IconEye } from "~icons/tabler/eye"
+export { default as IconEyeOff } from "~icons/tabler/eye-off"

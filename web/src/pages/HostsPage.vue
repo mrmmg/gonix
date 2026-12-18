@@ -27,7 +27,7 @@ const rows = computed(() =>
       <template #actions><WriteButton @click="router.push('/hosts/new')">Add host</WriteButton></template>
     </PageHeader>
     <input v-model="q" type="search" placeholder="Search by name" aria-label="Search hosts"
-      class="mb-4 h-10 w-72 rounded-input border border-border-input bg-surface px-3 text-[14px] text-text" />
+      class="control mb-4 !w-72" />
     <PageState :loading="loading" :error="error" :empty="!rows.length" empty-text="No hosts match." @retry="reload">
       <Table :rows="rows" :columns="[{ key: 'name', label: 'Host' }, { key: 'mode', label: 'Type' }, { key: 'ssl', label: 'HTTPS' }, { key: 'enabled', label: 'State' }]">
         <template #name="{ row }">
