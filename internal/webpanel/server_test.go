@@ -541,7 +541,8 @@ func TestSecurityHeadersAndLimits(t *testing.T) {
 			t.Errorf("CSP lacks %q: %s", want, csp)
 		}
 	}
-	if strings.Contains(csp, "unsafe-inline") || strings.Contains(csp, "unsafe-eval") || strings.Contains(csp, "http:") || strings.Contains(csp, "*") {
+	// style-src allows inline styles because PrimeVue injects <style> tags at runtime; scripts stay strict.
+	if strings.Contains(strings.SplitN(strings.SplitAfter(csp, "script-src")[1], ";", 2)[0], "unsafe-inline") || strings.Contains(csp, "unsafe-eval") || strings.Contains(csp, "http:") || strings.Contains(csp, "*") {
 		t.Errorf("CSP is too loose: %s", csp)
 	}
 	// a huge body is refused, not read
