@@ -5,6 +5,7 @@ import { useRoute } from "vue-router"
 import { api } from "@/api/client"
 import Badge from "@/components/Badge.vue"
 import Callout from "@/components/Callout.vue"
+import Checkbox from "@/components/Checkbox.vue"
 import Card from "@/components/Card.vue"
 import Chips from "@/components/Chips.vue"
 import PageHeader from "@/components/PageHeader.vue"
@@ -142,7 +143,7 @@ watch(tab, async (t) => {
       :confirm="call.confirm" :destructive="call.destructive" :apply-label="call.label" @done="done">
       <div v-if="act === 'upstream'" class="flex flex-col gap-4">
         <Field id="e-up" v-model="f.upstream" label="Send requests to" hint="e.g. http://127.0.0.1:3000" />
-        <label class="flex items-center gap-2 text-[14px] text-text"><input v-model="f.websocket" type="checkbox" class="check" /> WebSocket support</label>
+        <Checkbox v-model="f.websocket" label="WebSocket support" />
       </div>
       <div v-else-if="act === 'https'" class="flex flex-col gap-4">
         <Field id="e-cert" v-model="f.cert" label="Certificate name" hint="A folder in GoNix's certificates directory. Leave empty to turn HTTPS off." />

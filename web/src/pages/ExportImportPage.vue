@@ -6,6 +6,7 @@ import { ref } from "vue"
 import { ApiError, upload } from "@/api/client"
 import type { PlannedChange } from "@/api/schema"
 import Button from "@/components/Button.vue"
+import Checkbox from "@/components/Checkbox.vue"
 import Callout from "@/components/Callout.vue"
 import Card from "@/components/Card.vue"
 import ChangePreview from "@/components/ChangePreview.vue"
@@ -80,10 +81,8 @@ const apply = () => run(async () => {
           <p class="m-0 mb-4 text-[14px] text-text-body">Choose a file made by Export. You will see every file it would write before anything changes.</p>
           <div class="flex flex-col gap-3">
             <label class="text-[13px] font-semibold text-text" for="import-file">Export file</label>
-            <input id="import-file" type="file" accept=".gz,.tgz,application/gzip" :disabled="!session.canWrite" @change="pick" />
-            <label class="flex items-center gap-2 text-[14px] text-text">
-              <input v-model="overwrite" type="checkbox" class="check" :disabled="!session.canWrite" /> Replace files that differ
-            </label>
+            <input id="import-file" type="file" class="text-[13px] file:mr-3 file:cursor-pointer file:rounded-input file:border file:border-border-input file:bg-surface file:px-3 file:py-1.5 file:font-semibold file:text-text-body" accept=".gz,.tgz,application/gzip" :disabled="!session.canWrite" @change="pick" />
+            <Checkbox v-model="overwrite" label="Replace files that differ" :disabled="!session.canWrite" />
             <span :title="session.canWrite ? undefined : 'Viewers cannot change settings'" class="inline-flex">
               <Button :disabled="!session.canWrite || !file" :loading="busy" @click="review">Review</Button>
             </span>

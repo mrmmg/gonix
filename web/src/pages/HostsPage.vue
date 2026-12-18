@@ -7,6 +7,7 @@ import Badge from "@/components/Badge.vue"
 import WriteButton from "@/components/WriteButton.vue"
 import PageHeader from "@/components/PageHeader.vue"
 import PageState from "@/components/PageState.vue"
+import SearchInput from "@/components/SearchInput.vue"
 import Table from "@/components/Table.vue"
 import { useLoad } from "@/composables/useLoad"
 import AppShell from "@/layouts/AppShell.vue"
@@ -26,8 +27,7 @@ const rows = computed(() =>
     <PageHeader title="Hosts" subtitle="Every site nginx serves, managed by GoNix or not.">
       <template #actions><WriteButton @click="router.push('/hosts/new')">Add host</WriteButton></template>
     </PageHeader>
-    <input v-model="q" type="search" placeholder="Search by name" aria-label="Search hosts"
-      class="control mb-4 !w-72" />
+    <SearchInput v-model="q" label="Search hosts" placeholder="Search by name" class="mb-4 w-72" />
     <PageState :loading="loading" :error="error" :empty="!rows.length" empty-text="No hosts match." @retry="reload">
       <Table :rows="rows" :columns="[{ key: 'name', label: 'Host' }, { key: 'mode', label: 'Type' }, { key: 'ssl', label: 'HTTPS' }, { key: 'enabled', label: 'State' }]">
         <template #name="{ row }">

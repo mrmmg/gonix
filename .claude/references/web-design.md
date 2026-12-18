@@ -93,12 +93,28 @@ Table (header + rows) · Stepper · Modal · Key/value row · Setting row (title
 
 ### In code (`web/src/components/`)
 No UI library: PrimeVue 5 needs a licence key and 4.x is frozen, so it was removed. Every component is ours,
-built on native elements and the tokens in `styles/theme.css`.
-- `Button` (`variant`, `size`, `loading`), `Field` (text or password with show/hide), `Select` (`<select>`),
-  `Modal` (`<dialog>`), `Tabs` (arrow keys), `Table` (header, rows, empty state; no sorting or paging, the design has none).
-- Form controls share the `.control` class (input, select, textarea, number) and `.check` (checkbox, radio) in `theme.css`.
-  Change the look there, not per page.
-- Not built yet: Toggle 36x20 and Segmented control (pages use a checkbox for now). Build them as components, not per page.
+built on native elements and the tokens in `styles/theme.css`. **Use these; never hand-write a label, a checkbox
+or a stepper in a page.**
+
+| Need | Component |
+|---|---|
+| Action | `Button` (`variant`, `size`, `loading`), `WriteButton` (disabled for viewers) |
+| Text, password | `Field` (password has show/hide) |
+| Many lines | `Textarea` |
+| Choose one from a list | `Select` (native `<select>`; pass `label` and it frames itself) |
+| Choose one, all visible | `Radio` (group, with hints) |
+| Either/or, short | `SegmentedControl` (http/https, 1.0/1.1) |
+| Yes/no in a form | `Checkbox` (label + hint) |
+| On/off that acts now | `Toggle` (36x20, `role=switch`), `SettingRow` (title, text, control) |
+| Search | `SearchInput` |
+| Authenticator code | `OtpInput` (6 boxes, paste, auto-submit); `CodeInput` picks OTP or a recovery-code field |
+| Label + error/hint frame | `FormField` (used by all the above) |
+| Overlay | `Modal` (`<dialog>`), `ActionDialog` (review, then apply) |
+| Navigation | `Tabs` (arrow keys), `Stepper` (wizard) |
+| Data | `Table` (no sorting or paging: the design has none), `StatTile`, `Badge`, `Chips`, `Card`, `Callout` |
+
+Form controls share `.control` (input, select, textarea, number) and `.check` (checkbox, radio) in `theme.css`.
+Change the look there, not per page. Not built: Toast (not designed yet).
 
 ## Icons: Tabler Icons
 Chosen over Phosphor and Bootstrap: 24 px grid, **2 px round stroke**, matches the thin-border look and is

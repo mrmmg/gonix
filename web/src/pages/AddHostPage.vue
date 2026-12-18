@@ -7,10 +7,12 @@ import { api, ApiError, write } from "@/api/client"
 import type { PlannedChange } from "@/api/schema"
 import Button from "@/components/Button.vue"
 import Callout from "@/components/Callout.vue"
+import Checkbox from "@/components/Checkbox.vue"
 import ChangePreview from "@/components/ChangePreview.vue"
 import Field from "@/components/Field.vue"
 import PageHeader from "@/components/PageHeader.vue"
 import Select from "@/components/Select.vue"
+import Stepper from "@/components/Stepper.vue"
 import AppShell from "@/layouts/AppShell.vue"
 import { useSession } from "@/stores/session"
 
@@ -76,9 +78,7 @@ async function create() {
   <AppShell>
     <PageHeader title="Add host" subtitle="A new site, tested with nginx -t before it goes live." />
     <Callout v-if="!session.canWrite" kind="info" class="mb-4">Viewers cannot change settings.</Callout>
-    <ol class="m-0 mb-6 flex list-none gap-2 p-0" aria-label="Steps">
-      <li v-for="(s, i) in steps" :key="s" class="rounded-full px-3 py-1 text-[13px] font-semibold" :class="i === step ? 'bg-accent text-white' : i < step ? 'bg-accent-soft text-accent-dark' : 'bg-surface-alt text-muted'" :aria-current="i === step ? 'step' : undefined">{{ i + 1 }}. {{ s }}</li>
-    </ol>
+    <Stepper :steps="steps" :current="step" class="mb-6" />
     <Callout v-if="error" kind="bad" :title="rolledBack ? 'nginx refused this, and nothing was changed' : 'This did not work'" class="mb-4"><pre class="m-0 whitespace-pre-wrap font-mono text-[12px]">{{ error }}</pre></Callout>
     <form class="flex max-w-xl flex-col gap-4 rounded-card border border-border bg-surface p-6" @submit.prevent>
       <template v-if="step === 0">
@@ -86,24 +86,22 @@ async function create() {
         <Field id="h-aliases" v-model="f.aliases" label="Other names (optional)" hint="Separate with spaces, e.g. www.shop.example.com" />
       </template>
       <template v-else-if="step === 1">
-        <div class="flex flex-col gap-1.5"><label for="h-mode" class="text-[13px] font-semibold text-text">What does it do?</label><Select id="h-mode" v-model="f.mode" :options="modes" /></div>
+        <Select id="h-mode" v-model="f.mode" label="What does it do?" :options="modes" />
         <template v-if="f.mode === 'proxy'">
           <Field id="h-up" v-model="f.upstream" label="Send requests to" hint="e.g. http://127.0.0.1:3000" />
-          <label class="flex items-center gap-2 text-[14px] text-text"><input v-model="f.websocket" type="checkbox" class="check" /> WebSocket support</label>
+          <Checkbox v-model="f.websocket" label="WebSocket support" />
         </template>
         <Field v-else-if="f.mode === 'static'" id="h-root" v-model="f.root" label="Folder to serve" hint="e.g. /var/www/shop" />
         <Field v-else id="h-redir" v-model="f.redirect" label="Redirect to" hint="e.g. https://example.com" />
       </template>
       <template v-else-if="step === 2">
-        <div class="flex flex-col gap-1.5">
-<label for="h-cert" class="text-[13px] font-semibold text-text">Certificate</label><Select id="h-cert" v-model="f.certificate" :options="certs" />
-          <p class="m-0 text-xs text-muted">Certificates from GoNix's folder. Let's Encrypt (certbot) certificates are renewed by certbot and attached from the terminal.</p>
-</div>
+        <Select id="h-cert" v-model="f.certificate" label="Certificate" :options="certs"
+          hint="Certificates from GoNix's folder. Let's Encrypt (certbot) certificates are renewed by certbot and attached from the terminal." />
       </template>
       <template v-else-if="step === 3">
-        <div class="flex flex-col gap-1.5"><label for="h-ip" class="text-[13px] font-semibold text-text">IP list</label><Select id="h-ip" v-model="f.ip_list" :options="ipLists" /></div>
-        <div class="flex flex-col gap-1.5"><label for="h-rl" class="text-[13px] font-semibold text-text">Rate limit</label><Select id="h-rl" v-model="f.rate_limit" :options="limits" /></div>
-        <label class="flex items-center gap-2 text-[14px] text-text"><input v-model="f.disabled" type="checkbox" class="check" /> Create it switched off</label>
+        <Select id="h-ip" v-model="f.ip_list" label="IP list" :options="ipLists" />
+        <Select id="h-rl" v-model="f.rate_limit" label="Rate limit" :options="limits" />
+        <Checkbox v-model="f.disabled" label="Create it switched off" />
       </template>
       <template v-else>
         <p class="m-0 text-[14px] text-muted">This is exactly what will be written. Nothing has changed yet.</p>

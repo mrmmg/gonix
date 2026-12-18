@@ -8,6 +8,7 @@ import ActionDialog from "@/components/ActionDialog.vue"
 import Badge from "@/components/Badge.vue"
 import Callout from "@/components/Callout.vue"
 import Card from "@/components/Card.vue"
+import Checkbox from "@/components/Checkbox.vue"
 import Field from "@/components/Field.vue"
 import PageHeader from "@/components/PageHeader.vue"
 import PageState from "@/components/PageState.vue"
@@ -88,17 +89,11 @@ async function done(m: string) { notice.value = m; await reload() }
         <Field id="lab-dir" v-model="f.dir" label="Directory" hint="New or empty; it is created for the lab." />
         <Field id="lab-http" v-model="f.http" label="HTTP port" inputmode="numeric" />
         <Field id="lab-https" v-model="f.https" label="HTTPS port" inputmode="numeric" />
-        <div class="flex flex-col gap-1.5">
-          <label for="lab-include" class="text-[13px] font-semibold text-text">How nginx.conf loads sites-enabled</label>
-          <Select id="lab-include" v-model="f.include" :options="(data?.includes ?? []).map((i) => ({ label: i.title, value: i.id }))" />
-        </div>
-        <label class="flex items-center gap-2 text-[14px] text-text"><input v-model="f.samples" type="checkbox" class="check" /> Add one test host of every kind</label>
+        <Select id="lab-include" v-model="f.include" label="How nginx.conf loads sites-enabled" :options="(data?.includes ?? []).map((i) => ({ label: i.title, value: i.id }))" />
+        <Checkbox v-model="f.samples" label="Add one test host of every kind" />
       </form>
       <form v-else-if="act === 'host'" class="flex flex-col gap-4" @submit.prevent>
-        <div class="flex flex-col gap-1.5">
-          <label for="lab-kind" class="text-[13px] font-semibold text-text">Kind of host</label>
-          <Select id="lab-kind" v-model="f.scenario" :options="(data?.scenarios ?? []).map((s) => ({ label: s.title, value: s.id }))" />
-        </div>
+        <Select id="lab-kind" v-model="f.scenario" label="Kind of host" :options="(data?.scenarios ?? []).map((s) => ({ label: s.title, value: s.id }))" />
         <Field v-if="scenario?.needs_domain" id="lab-domain" v-model="f.domain" label="Domain" :hint="'Empty uses ' + scenario.default_domain" />
       </form>
     </ActionDialog>

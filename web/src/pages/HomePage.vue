@@ -3,10 +3,9 @@ import { computed } from "vue"
 import { RouterLink } from "vue-router"
 
 import { api } from "@/api/client"
-import Badge from "@/components/Badge.vue"
-import Card from "@/components/Card.vue"
 import PageHeader from "@/components/PageHeader.vue"
 import PageState from "@/components/PageState.vue"
+import StatTile from "@/components/StatTile.vue"
 import { useLoad } from "@/composables/useLoad"
 import AppShell from "@/layouts/AppShell.vue"
 import { useSession } from "@/stores/session"
@@ -36,11 +35,7 @@ const tiles = computed(() => {
     <PageState :loading="loading" :error="error" @retry="reload">
       <div class="grid grid-cols-4 gap-4">
         <RouterLink v-for="t in tiles" :key="t.label" :to="t.to" class="no-underline">
-          <Card>
-            <p class="m-0 text-[13px] text-muted">{{ t.label }}</p>
-            <p class="m-0 mt-1 text-[24px] font-bold text-text">{{ t.value }}</p>
-            <Badge :kind="t.kind" class="mt-2">{{ t.sub }}</Badge>
-          </Card>
+          <StatTile :label="t.label" :value="t.value" :sub="t.sub" :kind="t.kind" />
         </RouterLink>
       </div>
     </PageState>
