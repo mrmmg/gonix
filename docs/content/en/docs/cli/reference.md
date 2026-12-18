@@ -82,6 +82,7 @@ Common `host add` / `host set` flags:
 |---|---|
 | `logs <domain> [--lines N] [--filter "status:5xx ip:... path:..."] [--summary] [--error]` | Recent requests or errors |
 | `audit [--lines N]` | Latest audited changes |
+| ✎ `web setup --hostname NAME [--user NAME] [--open [--for 15m]] [web enable flags]` | One-time setup in one step: creates the first admin if none exists (password from a prompt or stdin), then does `web enable`, then optionally opens the panel. Safe to run again. The TUI has the same wizard: Web panel → Set up the web panel |
 | ✎ `web enable --hostname NAME [--listen ADDR] [--allow CIDR,...] [--window 15m] [--session 15m] [--tls-cert F --tls-key F] [--no-vhost]` | Turn the web panel on and write its protected nginx host (tested with `nginx -t`, rolled back on failure); it stays closed until opened; needs an enabled admin |
 | ✎ `web open [--for 15m]` / `web close` / `web disable` | Open a login window (max 60 minutes), close it, turn the panel off and remove its nginx host |
 | `web status` / `web sessions [kill <user>]` | State, window end and live sessions |

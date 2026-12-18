@@ -48,3 +48,28 @@ func TestWebPanelScreensManageUsers(t *testing.T) {
 		t.Fatal("bob is still enabled")
 	}
 }
+
+func TestWebSetupWizardAsksForAdminOnlyWhenNeeded(t *testing.T) {
+	deps := testDeps(t)
+	deps.Config.Web.Dir = t.TempDir()
+	os.Chmod(deps.Config.Web.Dir, 0o700)
+	deps.Config.Web.ControlSocket = t.TempDir() + "/none.sock"
+	has := func(f []wizardField, k string) bool {
+		for _, x := range f {
+			if x.Key == k {
+				return true
+			}
+		}
+		return false
+	}
+	if f := webSetupFields(deps, true); !has(f, "user") || !has(f, "password") || !has(f, "hostname") {
+		t.Fatal("a fresh setup must ask for the admin")
+	}
+	webStore(deps).Add("alice", "admin", "a-long-test-password")
+	if f := webSetupFields(deps, false); has(f, "user") || !has(f, "hostname") {
+		t.Fatal("an existing admin must not be asked again")
+	}
+	if v := newWebSetupWizard(deps).View(100, 30); v == "" {
+		t.Fatal("wizard rendered nothing")
+	}
+}

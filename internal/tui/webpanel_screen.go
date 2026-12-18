@@ -68,6 +68,7 @@ const (
 	wpClose
 	wpSessions
 	wpUsers
+	wpSetup
 )
 
 func newWebPanelScreen(deps Deps) *webPanelScreen {
@@ -81,7 +82,7 @@ func (s *webPanelScreen) reload() {
 	w := s.deps.Config.Web
 	switch {
 	case !w.Enabled:
-		s.note = "The web panel is off. Turn it on from the terminal: gonix web enable --hostname NAME"
+		s.note = "The web panel is off. Choose \"Set up the web panel\" below (same as: gonix web setup --hostname NAME)"
 	default:
 		if st, err := webClient(s.deps).Status(); err == nil {
 			s.st = &st
@@ -94,6 +95,7 @@ func (s *webPanelScreen) reload() {
 		{title: "Close the panel", desc: "stop logins and end every session"},
 		{title: "Live sessions", desc: "see who is signed in; end a session"},
 		{title: "Users", desc: "add, disable, reset passwords and two-factor"},
+		{title: "Set up the web panel", desc: "first admin, host name and nginx host; safe to run again"},
 	}
 	s.menu = newSimpleMenu(items)
 }
@@ -115,6 +117,8 @@ func (s *webPanelScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 		switch s.menu.Selected() {
 		case wpUsers:
 			return s, navPush(newWebUsersScreen(s.deps))
+		case wpSetup:
+			return s, navPush(newWebSetupWizard(s.deps))
 		case wpOpen:
 			res, err := webClient(s.deps).Open(s.deps.Config.Web.Window)
 			webAudit(s.deps, "web_panel_opened", s.deps.Config.Web.Hostname, err)

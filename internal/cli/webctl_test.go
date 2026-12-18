@@ -124,3 +124,21 @@ func TestWebEnableWritesAndDisableRemovesTheVhost(t *testing.T) {
 		}
 	}
 }
+
+func TestWebSetupOneStep(t *testing.T) {
+	h, cfg := webCLI(t)
+	stdin = strings.NewReader("a-long-test-password\n")
+	out := h.ok("--config", cfg, "web", "setup", "--hostname", "panel.lan", "--no-vhost")
+	if !strings.Contains(out, "Account admin created") || !strings.Contains(out, "enabled for panel.lan") {
+		t.Fatalf("%s", out)
+	}
+	// second run: the admin is kept, no password is asked
+	stdin = strings.NewReader("")
+	out = h.ok("--config", cfg, "web", "setup", "--hostname", "panel.lan", "--no-vhost")
+	if strings.Contains(out, "created") {
+		t.Fatalf("admin recreated: %s", out)
+	}
+	if got, _ := config.Load(cfg); !got.Web.Enabled {
+		t.Fatal("not enabled")
+	}
+}

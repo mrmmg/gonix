@@ -9,16 +9,16 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
 	"github.com/mrmmg/gonix/internal/app"
 	"github.com/mrmmg/gonix/internal/audit"
-	"github.com/mrmmg/gonix/internal/certificates"
 	"github.com/mrmmg/gonix/internal/config"
+	"github.com/mrmmg/gonix/internal/snippet"
 	"github.com/mrmmg/gonix/internal/webauth"
 	"github.com/mrmmg/gonix/internal/webpanel"
+	"github.com/mrmmg/gonix/internal/websetup"
 	"github.com/mrmmg/gonix/internal/webvhost"
 )
 
@@ -26,6 +26,8 @@ func init() {
 	register(
 		command{path: "web enable", write: true, args: "--hostname NAME [--listen ADDR] [--allow CIDR,...] [--window 15m] [--session 15m] [--always-on] [--require-open-token]",
 			summary: "Turn the web panel on (it stays closed until 'web open'); needs an enabled admin", run: webEnable},
+		command{path: "web setup", write: true, args: "--hostname NAME [--user NAME] [--open] [--for 15m] [web enable flags]   (admin password on stdin or prompt)",
+			summary: "One-step setup: create the first admin if none exists, enable the panel, optionally open it", run: webSetup},
 		command{path: "web disable", write: true, summary: "Close the panel and turn it off; accounts are kept", run: webDisable},
 		command{path: "web serve", args: "[--dev]", summary: "Run the panel server in the foreground (started by 'web open')", run: webServe},
 		command{path: "web open", write: true, args: "[--for 15m]", summary: "Accept logins for a window (max 60m) and print the URL", run: webOpen},
@@ -64,94 +66,67 @@ func webEnable(e *env, args []string) error {
 	if _, err := parseFlags(fs, args); err != nil {
 		return err
 	}
+	set := setFlags(fs)
+	in := websetup.Input{NoVhost: *noVhost, TLSCert: *certFile, TLSKey: *keyFile}
+	if set["hostname"] {
+		in.Hostname = hostname
+	}
+	if set["listen"] {
+		in.Listen = listen
+	}
+	if set["allow"] {
+		l := websetup.SplitList(*allow)
+		in.Allow = &l
+	}
+	if set["window"] {
+		in.Window = window
+	}
+	if set["session"] {
+		in.Session = session
+	}
+	if set["always-on"] {
+		in.AlwaysOn = always
+	}
+	if set["require-open-token"] {
+		in.RequireOpenToken = token
+	}
 	cfg, err := e.webCfg()
 	if err != nil {
 		return err
 	}
-	w := cfg.Web
-	set := setFlags(fs)
-	if set["hostname"] {
-		w.Hostname = *hostname
-	}
-	if set["listen"] {
-		w.Listen = *listen
-	}
-	if set["allow"] {
-		w.Allow = splitList(*allow)
-	}
-	for name, dst := range map[string]*time.Duration{"window": &w.Window, "session": &w.Session} {
-		v := map[string]string{"window": *window, "session": *session}[name]
-		if set[name] {
-			if *dst, err = parseDur(name, v); err != nil {
-				return err
-			}
-		}
-	}
-	if set["always-on"] {
-		w.AlwaysOn = *always
-	}
-	if set["require-open-token"] {
-		w.RequireOpenToken = *token
-	}
-	w.Enabled = true
-	if err := w.Validate(); err != nil {
-		return usageErr("%v", err)
-	}
-	store := webauth.Open(w.Dir, false)
-	if ok, err := store.HasEnabledAdmin(); err != nil {
+	svc, _, err := e.panelServices()
+	if err != nil {
 		return err
-	} else if !ok {
-		return fmt.Errorf("there is no enabled admin account; create one first: gonix web user add <name> --role admin")
+	}
+	var dry *snippet.Plan
+	if e.DryRun {
+		dry = e.plan
+	}
+	w, err := websetup.Enable(context.Background(), svc, e.cfgPath, cfg.Web, in, dry)
+	if err != nil {
+		return asUsage(err)
 	}
 	if e.DryRun {
-		e.plan.RecordNote("turn the web panel on for " + w.Hostname + " (listening on " + w.Listen + ")")
-		if !*noVhost {
-			if err := e.applyPanelVhost(cfg, w, *certFile, *keyFile); err != nil {
-				return err
-			}
-		}
 		return e.done("")
-	}
-	if err := store.EnsureKey(); err != nil {
-		return err
-	}
-	if !*noVhost {
-		if err := e.applyPanelVhost(cfg, w, *certFile, *keyFile); err != nil {
-			return err
-		}
-	}
-	if err := config.SaveWeb(e.cfgPath, w); err != nil {
-		if !*noVhost {
-			_ = e.removePanelVhost(cfg)
-		}
-		return err
 	}
 	e.accountAudit("web_panel_enabled", w.Hostname, nil)
 	return e.done("Web panel enabled for " + w.Hostname + ". It is closed until you run: gonix web open")
 }
 
-func splitList(v string) []string {
-	var out []string
-	for _, p := range splitComma(v) {
-		if p != "" {
-			out = append(out, p)
-		}
+// asUsage turns a websetup input mistake into a usage error (exit code 2).
+func asUsage(err error) error {
+	var u websetup.ErrUsage
+	if errors.As(err, &u) {
+		return usageErr("%s", u.Msg)
 	}
-	return out
+	return err
 }
 
-func splitComma(v string) []string {
-	var out []string
-	cur := ""
-	for _, r := range v {
-		if r == ',' || r == ' ' {
-			out = append(out, cur)
-			cur = ""
-			continue
-		}
-		cur += string(r)
-	}
-	return append(out, cur)
+// panelServices builds the services a panel change needs; a dry run only
+// records the files.
+func (e *env) panelServices() (*app.Services, *webvhost.Service, error) {
+	vh, svc, err := e.panelVhost()
+	return svc, vh, err
 }
 
 func webDisable(e *env, args []string) error {
@@ -247,7 +222,7 @@ func webOpen(e *env, args []string) error {
 	var d time.Duration
 	if *forFlag != "" {
 		var err error
-		if d, err = parseDur("for", *forFlag); err != nil {
+		if d, err = websetup.ParseDuration("for", *forFlag); err != nil {
 			return err
 		}
 	}
@@ -435,52 +410,10 @@ func (e *env) panelVhost() (*webvhost.Service, *app.Services, error) {
 	return &webvhost.Service{SitesAvailable: n.SitesAvailable, SitesEnabled: n.SitesEnabled, Writer: svc.Snippets}, svc, nil
 }
 
-func (e *env) applyPanelVhost(cfg *config.Config, w config.WebConfig, certFile, keyFile string) error {
-	vh, svc, err := e.panelVhost()
-	if err != nil {
-		return err
-	}
-	cfg = svc.Config
-	tls := webvhost.TLS{CertFile: certFile, KeyFile: keyFile}
-	if (certFile == "") != (keyFile == "") {
-		return usageErr("--tls-cert and --tls-key go together")
-	}
-	if certFile == "" {
-		c, ok := certificateFor(cfg, w.Hostname)
-		if !ok {
-			return usageErr("no stored certificate covers %s; pass --tls-cert and --tls-key, get one with 'gonix cert', or use --no-vhost", w.Hostname)
-		}
-		tls = webvhost.TLS{CertFile: c.CertPath, KeyFile: c.KeyPath}
-	}
-	set, err := webvhost.FromConfig(w, tls, cfg.Nginx.HTTPPort, cfg.Nginx.HTTPSPort, svc.Manager.Renderer.Build.HTTP2Directive())
-	if err != nil {
-		return usageErr("%v", err)
-	}
-	return vh.Apply(context.Background(), set)
-}
-
 func (e *env) removePanelVhost(cfg *config.Config) error {
-	vh, _, err := e.panelVhost()
+	_, svc, err := e.panelVhost()
 	if err != nil {
 		return err
 	}
-	if !vh.Exists() && !vh.Enabled() {
-		return nil
-	}
-	return vh.Remove(context.Background())
-}
-
-// certificateFor finds a stored, valid certificate that covers host.
-func certificateFor(cfg *config.Config, host string) (certificates.Certificate, bool) {
-	for _, c := range certificates.All(cfg.Certificates.Directory, cfg.Certificates.LetsEncryptDir) {
-		if c.ParseError != "" || !c.KeyMatches || c.Status == certificates.StatusExpired {
-			continue
-		}
-		for _, n := range append([]string{c.Domain}, c.SANs...) {
-			if n == host || (strings.HasPrefix(n, "*.") && strings.Count(host, ".") == strings.Count(n, ".") && strings.HasSuffix(host, n[1:])) {
-				return c, true
-			}
-		}
-	}
-	return certificates.Certificate{}, false
+	return websetup.RemoveVhost(context.Background(), svc)
 }

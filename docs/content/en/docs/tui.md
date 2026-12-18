@@ -47,3 +47,19 @@ The box above the list says what it searches, for example *domain, alias or back
 Important information is shown in a coloured block with a bar on its left: red for certificates that are
 expired or have 14 days or less left (see [SSL certificates]({{< relref "ssl" >}})), blue for information such
 as the review of a change or a new release (see [Install]({{< relref "install" >}})).
+
+## Web panel
+
+**Web panel** in the main menu controls the web panel. If it is off, choose **Set up the web panel**. The
+wizard asks for the same things as `gonix web setup` and its flags, and runs the same code:
+
+| Wizard question | CLI flag |
+|---|---|
+| First admin user name and password (only if no admin exists) | `--user`, password from a prompt |
+| Host name | `--hostname` |
+| Write the nginx host? | `--no-vhost` when you answer No |
+| Listen, allowed CIDRs, login window, session length, single-use link (under *advanced*) | `--listen`, `--allow`, `--window`, `--session`, `--require-open-token` |
+| Open the panel now? | `--open` |
+
+You do this **once**. Afterwards you only open the login window (**Open the login window**, or
+`gonix web open --for 20m`) when you need the panel. Running the setup again is safe: an existing admin is kept.
