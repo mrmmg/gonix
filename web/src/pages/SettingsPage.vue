@@ -19,6 +19,7 @@ import Table from "@/components/Table.vue"
 import WriteButton from "@/components/WriteButton.vue"
 import { useLoad } from "@/composables/useLoad"
 import AppShell from "@/layouts/AppShell.vue"
+import { notify } from "@/lib/notify"
 import { when } from "@/lib/format"
 import { useSession } from "@/stores/session"
 
@@ -26,7 +27,6 @@ const session = useSession()
 const settings = useLoad(api.settings)
 const panel = useLoad(api.panel)
 const accounts = useLoad(() => (session.isAdmin ? api.accounts() : Promise.resolve([])))
-const notice = ref("")
 
 // the two update switches
 const dialog = ref(false)
@@ -36,7 +36,7 @@ function toggle(key: "update_check" | "restart_exporter") {
   pending.value = { [key]: !(key === "update_check" ? u?.check : u?.restart_exporter) }
   dialog.value = true
 }
-async function saved(m: string) { notice.value = m; await settings.reload() }
+async function saved(m: string) { notify.ok(m); await settings.reload() }
 
 // your own password
 const pw = ref(false)
@@ -55,7 +55,7 @@ async function changePassword() {
   try {
     await api.changePassword(cur.value, code.value, next.value)
     pw.value = false
-    notice.value = "Your password was changed."
+    notify.ok("Your password was changed.")
     cur.value = next.value = again.value = code.value = ""
   } catch (e) {
     pwError.value = e instanceof ApiError && e.status === 422 ? e.message : "The current password or the code is wrong."
@@ -78,7 +78,6 @@ const upd = computed(() => (settings.data.value?.update ?? { check: false, resta
 <template>
   <AppShell>
     <PageHeader title="Settings" subtitle="The panel, its accounts and how GoNix is set up." />
-    <Callout v-if="notice" kind="ok" class="mb-4">{{ notice }}</Callout>
     <div class="grid max-w-4xl gap-6">
       <Card title="Web panel">
         <PageState :loading="panel.loading.value" :error="panel.error.value" @retry="panel.reload">

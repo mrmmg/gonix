@@ -65,3 +65,18 @@ body {
   /* Checkbox, radio and switch share the accent. */
   .check { @apply size-[18px] shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed; }
 }
+
+/* Toasts (vue-sonner) in our tokens: white card, 12 px radius, status colour on the icon only. */
+.gonix-toaster [data-sonner-toast] {
+  --normal-bg: var(--color-surface);
+  --normal-border: var(--color-border);
+  --normal-text: var(--color-text);
+  --success-bg: var(--color-surface); --success-border: var(--color-ok-border); --success-text: var(--color-ok);
+  --error-bg: var(--color-surface); --error-border: var(--color-bad-border); --error-text: var(--color-bad);
+  --info-bg: var(--color-surface); --info-border: var(--color-info-border); --info-text: var(--color-info);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-modal);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+.gonix-toaster [data-sonner-toast] [data-description] { color: var(--color-muted); white-space: pre-wrap; font-family: var(--font-mono); font-size: 12px; }

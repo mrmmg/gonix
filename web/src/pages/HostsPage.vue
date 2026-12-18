@@ -2,19 +2,41 @@
 import { computed, ref } from "vue"
 import { useRouter } from "vue-router"
 
-import { api } from "@/api/client"
+import { ApiError, api, write } from "@/api/client"
 import Badge from "@/components/Badge.vue"
 import WriteButton from "@/components/WriteButton.vue"
 import PageHeader from "@/components/PageHeader.vue"
 import PageState from "@/components/PageState.vue"
 import SearchInput from "@/components/SearchInput.vue"
 import Table from "@/components/Table.vue"
+import Toggle from "@/components/Toggle.vue"
 import { useLoad } from "@/composables/useLoad"
 import AppShell from "@/layouts/AppShell.vue"
+import { notify } from "@/lib/notify"
+import { useSession } from "@/stores/session"
 
 const router = useRouter()
 const { data, loading, error, reload } = useLoad(api.hosts)
+const session = useSession()
 const q = ref("")
+// Hosts whose switch was just flipped and is waiting for nginx -t. The switch is
+// locked meanwhile, and shows the new state at once; on a refusal it flips back.
+const busy = ref(new Set<string>())
+const shown = ref(new Map<string, boolean>())
+async function toggle(name: string, file: string, on: boolean) {
+  busy.value = new Set(busy.value).add(file)
+  shown.value = new Map(shown.value).set(file, on)
+  try {
+    const a = await write("POST", `/hosts/${encodeURIComponent(name)}/${on ? "enable" : "disable"}`)
+    notify.ok(a.message ?? (on ? "Host enabled." : "Host disabled."))
+  } catch (e) {
+    notify.bad(on ? "Could not enable " + name : "Could not disable " + name, e instanceof ApiError ? e.message : undefined)
+  } finally {
+    await reload()
+    const m = new Map(shown.value); m.delete(file); shown.value = m
+    const s = new Set(busy.value); s.delete(file); busy.value = s
+  }
+}
 const rows = computed(() =>
   (data.value ?? [])
     .filter((h) => !q.value || h.name.includes(q.value.toLowerCase()))
@@ -36,7 +58,13 @@ const rows = computed(() =>
           <Badge v-else-if="row.adopted" kind="info" class="ml-2">Adopted</Badge>
         </template>
         <template #ssl="{ row }"><Badge :kind="row.ssl ? 'ok' : 'neutral'">{{ row.ssl ? "HTTPS" : "HTTP" }}</Badge></template>
-        <template #enabled="{ row }"><Badge :kind="row.enabled ? 'ok' : 'neutral'" dot>{{ row.enabled ? "Enabled" : "Disabled" }}</Badge></template>
+        <template #enabled="{ row }">
+          <span v-if="!row.managed" class="text-faint">-</span>
+          <span v-else :title="session.canWrite ? undefined : 'Viewers cannot change settings'" class="inline-flex">
+            <Toggle :model-value="shown.get(row.id) ?? row.enabled" :label="(row.enabled ? 'Disable ' : 'Enable ') + row.name"
+              hide-label :disabled="!session.canWrite || busy.has(row.id)" @update:model-value="toggle(row.name, row.id, $event)" />
+          </span>
+        </template>
       </Table>
     </PageState>
   </AppShell>

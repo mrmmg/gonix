@@ -70,3 +70,43 @@ describe("CodeInput", () => {
     expect(mount(CodeInput, { props: { id: "c", label: "x", recovery: true } }).findAll("input")).toHaveLength(1)
   })
 })
+
+describe("Hosts toggle", () => {
+  it("locks while the change runs, shows the new state, toasts, and flips back when nginx refuses", async () => {
+    const { flushPromises } = await import("@vue/test-utils")
+    const { createPinia, setActivePinia } = await import("pinia")
+    const { vi } = await import("vitest")
+    const toasts: string[] = []
+    vi.doMock("@/lib/notify", () => ({ notify: { ok: (m: string) => toasts.push("ok:" + m), bad: (m: string, d?: string) => toasts.push("bad:" + m + "|" + d), info: () => {} } }))
+    let fail = false
+    const calls: string[] = []
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      calls.push(init.method + " " + url)
+      if (init.method === "POST") return fail
+        ? new Response(JSON.stringify({ error: "nginx: bad", rolled_back: true }), { status: 422, headers: { "Content-Type": "application/json" } })
+        : new Response(JSON.stringify({ ok: true, message: "Host a.test disabled." }), { status: 200, headers: { "Content-Type": "application/json" } })
+      return new Response(JSON.stringify([{ file: "a.conf", name: "a.test", enabled: true, managed: true }]), { status: 200, headers: { "Content-Type": "application/json" } })
+    }))
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const { useSession } = await import("@/stores/session")
+    useSession().me = { username: "a", role: "admin" } as never
+    const { default: Hosts } = await import("@/pages/HostsPage.vue")
+    const { createRouter, createMemoryHistory } = await import("vue-router")
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/", component: Hosts }] })
+    const w = mount(Hosts, { global: { plugins: [router, pinia], stubs: { AppShell: { template: "<div><slot /></div>" } } } })
+    await flushPromises()
+    const sw = () => w.get("input[role=switch]")
+    expect((sw().element as HTMLInputElement).checked).toBe(true)
+    await sw().setValue(false)
+    await flushPromises()
+    expect(calls.some((c) => c.startsWith("POST") && c.endsWith("/hosts/a.test/disable"))).toBe(true)
+    expect(toasts[0]).toBe("ok:Host a.test disabled.")
+    fail = true
+    await sw().setValue(false)
+    await flushPromises()
+    expect(toasts[1]).toContain("bad:Could not disable a.test")
+    expect((sw().element as HTMLInputElement).checked).toBe(true)
+    vi.unstubAllGlobals()
+  })
+})

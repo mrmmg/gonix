@@ -20,6 +20,7 @@ import PageState from "@/components/PageState.vue"
 import Table from "@/components/Table.vue"
 import { useLoad } from "@/composables/useLoad"
 import AppShell from "@/layouts/AppShell.vue"
+import { notify } from "@/lib/notify"
 
 interface Col { key: string; label: string }
 interface Def { title: string; subtitle: string; load: () => Promise<unknown>; columns: Col[]; pick: (d: never) => Record<string, unknown>[]; note?: (d: never) => string }
@@ -52,7 +53,6 @@ const rows = computed(() => (data.value ? def.value.pick(data.value as never) : 
 const note = computed(() => (data.value && def.value.note ? def.value.note(data.value as never) : ""))
 const session = useSession()
 const res = computed(() => resources[String(route.meta.list)])
-const notice = ref("")
 
 // One dialog for create, edit and delete.
 const dialog = ref(false)
@@ -75,7 +75,7 @@ function openDelete(row: Record<string, unknown>) { mode.value = "delete"; targe
 const method = computed(() => (mode.value === "create" ? "POST" : mode.value === "edit" ? "PUT" : "DELETE") as "POST" | "PUT" | "DELETE")
 const path = computed(() => res.value.path + (mode.value === "create" ? "" : "/" + encodeURIComponent(target.value)))
 const body = computed(() => (mode.value === "delete" ? undefined : res.value.body(form.value)))
-async function done(message: string) { notice.value = message; await reload() }
+async function done(message: string) { notify.ok(message); await reload() }
 const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : [])
 </script>
 
@@ -84,7 +84,6 @@ const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : [])
     <PageHeader :title="def.title" :subtitle="def.subtitle">
       <template v-if="res" #actions><WriteButton @click="openCreate">Add {{ res.noun }}</WriteButton></template>
     </PageHeader>
-    <Callout v-if="notice" kind="ok" class="mb-4">{{ notice }}</Callout>
     <Callout v-if="note" kind="warn" class="mb-4">{{ note }}</Callout>
     <PageState :loading="loading" :error="error" :empty="!rows.length" @retry="reload">
       <Table :rows="rows" :columns="res ? [...def.columns, { key: 'actions', label: '' }] : def.columns">

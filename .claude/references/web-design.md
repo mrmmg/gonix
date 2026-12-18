@@ -114,7 +114,10 @@ or a stepper in a page.**
 | Data | `Table` (no sorting or paging: the design has none), `StatTile`, `Badge`, `Chips`, `Card`, `Callout` |
 
 Form controls share `.control` (input, select, textarea, number) and `.check` (checkbox, radio) in `theme.css`.
-Change the look there, not per page. Not built: Toast (not designed yet).
+Change the look there, not per page.
+Toasts use `vue-sonner` (MIT), mounted once in `App.vue` (`Toasts.vue`, tokens in `theme.css`). Pages call
+`notify.ok / notify.bad` from `lib/notify.ts` and never import vue-sonner. A success is a toast (4 s); a failure keeps
+nginx's words and stays 10 s. The Hosts table uses `Toggle` to enable or disable a host (locked while it runs, flips back on refusal).
 
 ## Icons: Tabler Icons
 Chosen over Phosphor and Bootstrap: 24 px grid, **2 px round stroke**, matches the thin-border look and is

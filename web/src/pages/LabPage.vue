@@ -17,9 +17,9 @@ import Table from "@/components/Table.vue"
 import WriteButton from "@/components/WriteButton.vue"
 import { useLoad } from "@/composables/useLoad"
 import AppShell from "@/layouts/AppShell.vue"
+import { notify } from "@/lib/notify"
 
 const { data, loading, error, reload } = useLoad(api.lab)
-const notice = ref("")
 const dialog = ref(false)
 const act = ref<"setup" | "start" | "stop" | "host" | "remove">("setup")
 const f = ref({ dir: "", http: "8080", https: "8443", include: "all", samples: true, scenario: "proxy", domain: "" })
@@ -43,13 +43,12 @@ const call = computed(() => {
     default: return { method: "DELETE" as const, path: "/lab", title: "Remove the lab", preview: false, destructive: true, confirm: `Stop the lab's nginx and delete ${lab.value?.dir}, its systemd unit and its GoNix instance. Your real nginx is not touched.`, body: undefined }
   }
 })
-async function done(m: string) { notice.value = m; await reload() }
+async function done(m: string) { notify.ok(m); await reload() }
 </script>
 
 <template>
   <AppShell>
     <PageHeader title="Lab" subtitle="A second nginx of its own, to try GoNix without touching this server." />
-    <Callout v-if="notice" kind="ok" class="mb-4">{{ notice }}</Callout>
     <PageState :loading="loading" :error="error" @retry="reload">
       <Callout v-if="data && !lab?.enabled" kind="info" title="The lab is off">
         Start the panel with <code class="font-mono">GONIX_LAB=1</code> in its environment to use it. Nothing has been created.

@@ -12,6 +12,7 @@ import Card from "@/components/Card.vue"
 import ChangePreview from "@/components/ChangePreview.vue"
 import PageHeader from "@/components/PageHeader.vue"
 import AppShell from "@/layouts/AppShell.vue"
+import { notify } from "@/lib/notify"
 import { useSession } from "@/stores/session"
 
 const session = useSession()
@@ -22,13 +23,11 @@ const changes = ref<PlannedChange[]>([])
 const busy = ref(false)
 const error = ref("")
 const rolledBack = ref(false)
-const notice = ref("")
 
 function pick(e: Event) {
   file.value = (e.target as HTMLInputElement).files?.[0] ?? null
   stage.value = "pick"
   error.value = ""
-  notice.value = ""
 }
 
 async function run(fn: () => Promise<void>) {
@@ -50,7 +49,7 @@ const review = () => run(async () => {
 const apply = () => run(async () => {
   if (!file.value) return
   const a = await upload("/import", file.value, { overwrite: overwrite.value })
-  notice.value = a.message ?? "Imported."
+  notify.ok(a.message ?? "Imported.")
   stage.value = "pick"
   file.value = null
 })
@@ -73,7 +72,6 @@ const apply = () => run(async () => {
       </Card>
 
       <Card title="Import">
-        <Callout v-if="notice" kind="ok" class="mb-4">{{ notice }}</Callout>
         <Callout v-if="error" kind="bad" :title="rolledBack ? 'nginx refused this, and the change was undone' : 'This did not work'" class="mb-4">
           <pre class="m-0 whitespace-pre-wrap font-mono text-[12px]">{{ error }}</pre>
         </Callout>

@@ -16,10 +16,10 @@ import Table from "@/components/Table.vue"
 import { useLoad } from "@/composables/useLoad"
 import { certKind, certLabel, when } from "@/lib/format"
 import AppShell from "@/layouts/AppShell.vue"
+import { notify } from "@/lib/notify"
 
 const { data, loading, error, reload } = useLoad(api.certificates)
 const session = useSession()
-const notice = ref("")
 const dialog = ref(false)
 const act = ref<"renew" | "wildcard" | "delete">("renew")
 const target = ref("")
@@ -33,7 +33,7 @@ const call = computed(() => {
   if (act.value === "delete") return { method: "DELETE" as const, path: `/certificates/${n}`, body: undefined, title: `Delete ${target.value}`, preview: true, confirm: `Delete the certificate folder ${target.value}? A host that still uses it blocks this.`, destructive: true, label: "Delete" }
   return { method: "POST" as const, path: "/certificates/wildcard", body: { domain: w.value.domain, cloudflare_token: w.value.token, email: w.value.email, renew: w.value.renew }, title: "Wildcard certificate", preview: false, confirm: undefined, label: "Issue" }
 })
-async function done(m: string) { notice.value = m; await reload() }
+async function done(m: string) { notify.ok(m); await reload() }
 const rows = computed(() => (data.value ?? []).map((c) => ({ ...c, id: c.path })))
 </script>
 
@@ -42,7 +42,6 @@ const rows = computed(() => (data.value ?? []).map((c) => ({ ...c, id: c.path })
     <PageHeader title="Certificates" subtitle="Where each one comes from, who renews it and when it ends.">
       <template #actions><WriteButton @click="wildcard">Get a wildcard certificate</WriteButton></template>
     </PageHeader>
-    <Callout v-if="notice" kind="ok" class="mb-4"><pre class="m-0 whitespace-pre-wrap font-sans">{{ notice }}</pre></Callout>
     <PageState :loading="loading" :error="error" :empty="!rows.length" empty-text="No certificates found." @retry="reload">
       <Table :rows="rows" :columns="[{ key: 'name', label: 'Name' }, { key: 'status', label: 'Status' }, { key: 'not_after', label: 'Ends' }, { key: 'names', label: 'Names' }, { key: 'source', label: 'Source' }, { key: 'actions', label: '' }]">
         <template #status="{ row }"><Badge :kind="certKind(row.status)" dot>{{ certLabel(row.status) }}</Badge></template>

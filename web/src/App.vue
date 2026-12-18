@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, watch } from "vue"
 import { RouterView, useRouter } from "vue-router"
 
 import { on } from "@/api/client"
+import Toasts from "@/components/Toasts.vue"
 import { useSession } from "@/stores/session"
 
 const session = useSession()
@@ -38,4 +39,5 @@ watch(
 
 <template>
   <RouterView />
+  <Toasts />
 </template>

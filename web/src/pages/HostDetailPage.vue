@@ -17,6 +17,7 @@ import WriteButton from "@/components/WriteButton.vue"
 import { useRouter } from "vue-router"
 import { useLoad } from "@/composables/useLoad"
 import AppShell from "@/layouts/AppShell.vue"
+import { notify } from "@/lib/notify"
 
 const route = useRoute()
 const router = useRouter()
@@ -38,7 +39,6 @@ onBeforeUnmount(stopLive)
 type Act = "upstream" | "toggle" | "delete" | "maintenance" | "addloc" | "https" | "access"
 const act = ref<Act>("upstream")
 const dialog = ref(false)
-const notice = ref("")
 const f = ref({ upstream: "", websocket: false, path: "", cert: "", accessList: "", ipList: "", rateLimit: "", bypass: "" })
 const base = computed(() => "/hosts/" + encodeURIComponent(name.value))
 function start(a: Act) {
@@ -61,7 +61,7 @@ const call = computed<{ method: "POST" | "PUT" | "PATCH" | "DELETE"; path: strin
   }
 })
 async function done(m: string) {
-  notice.value = m
+  notify.ok(m)
   if (act.value === "delete") { await router.push("/hosts"); return }
   config.value = ""
   await reload()
@@ -90,7 +90,6 @@ watch(tab, async (t) => {
         <WriteButton variant="danger-outline" @click="start('delete')">Delete</WriteButton>
       </template>
     </PageHeader>
-    <Callout v-if="notice" kind="ok" class="mb-4">{{ notice }}</Callout>
     <PageState :loading="loading" :error="error" @retry="reload">
       <Callout v-if="host && !host.managed" kind="info" title="GoNix does not manage this file">It is shown as written. Adopt it from the terminal to manage it here.</Callout>
       <Tabs v-if="host" v-model="tab" :tabs="tabs" class="mt-4">
