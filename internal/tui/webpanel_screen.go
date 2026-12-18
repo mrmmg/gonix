@@ -87,7 +87,7 @@ func (s *webPanelScreen) reload() {
 		if st, err := webClient(s.deps).Status(); err == nil {
 			s.st = &st
 		} else {
-			s.note = "The panel is enabled but not running. Start it: systemctl start gonix-web (or: gonix web serve)"
+			s.note = "The panel is enabled but not running. Start it: sudo gonix web service install (or: gonix web serve)"
 		}
 	}
 	items := []menuItem{

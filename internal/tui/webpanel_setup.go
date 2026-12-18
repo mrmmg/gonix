@@ -84,7 +84,7 @@ func newWebSetupWizard(deps Deps) *wizardScreen {
 			webAudit(deps, "web_panel_opened", w.Hostname, oerr)
 			switch {
 			case oerr != nil:
-				msg += "\nCould not open it now: " + oerr.Error() + "\nStart the server (systemctl start gonix-web or: gonix web serve), then open it."
+				msg += "\nCould not open it now: " + oerr.Error() + "\nStart the server (sudo gonix web service install, or: gonix web serve), then open it."
 			default:
 				msg += "\nOpen until " + res.Until.Format("15:04:05") + ": https://" + w.Hostname + "/"
 				if res.Token != "" {

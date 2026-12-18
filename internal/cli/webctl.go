@@ -18,6 +18,7 @@ import (
 	"github.com/mrmmg/gonix/internal/snippet"
 	"github.com/mrmmg/gonix/internal/webauth"
 	"github.com/mrmmg/gonix/internal/webpanel"
+	"github.com/mrmmg/gonix/internal/webservice"
 	"github.com/mrmmg/gonix/internal/websetup"
 	"github.com/mrmmg/gonix/internal/webvhost"
 )
@@ -32,6 +33,8 @@ func init() {
 		command{path: "web serve", args: "[--dev]", summary: "Run the panel server in the foreground (started by 'web open')", run: webServe},
 		command{path: "web open", write: true, args: "[--for 15m]", summary: "Accept logins for a window (max 60m) and print the URL", run: webOpen},
 		command{path: "web close", write: true, summary: "Stop accepting logins and end every session", run: webClose},
+		command{path: "web service", write: true, args: "install|restart|uninstall|status",
+			summary: "Run the panel server as the systemd unit gonix-web (starts at boot, restarted by 'gonix update')", run: webService},
 		command{path: "web status", summary: "State, window end and live sessions", run: webStatus},
 		command{path: "web sessions", write: true, args: "[kill <user>]", summary: "List live sessions, or end one", run: webSessions},
 	)
@@ -145,6 +148,10 @@ func webDisable(e *env, args []string) error {
 		return e.done("")
 	}
 	if err := e.removePanelVhost(cfg); err != nil {
+		return err
+	}
+	// Remove the unit first: a disabled panel must not be started again at boot.
+	if err := webservice.New(e.cfgPath).Uninstall(context.Background()); err != nil {
 		return err
 	}
 	c := e.client(cfg)
@@ -416,4 +423,54 @@ func (e *env) removePanelVhost(cfg *config.Config) error {
 		return err
 	}
 	return websetup.RemoveVhost(context.Background(), svc)
+}
+
+func webService(e *env, args []string) error {
+	if len(args) != 1 {
+		return usageErr("usage: gonix web service install|restart|uninstall|status")
+	}
+	cfg, err := e.webCfg()
+	if err != nil {
+		return err
+	}
+	svc, ctx := webservice.New(e.cfgPath), context.Background()
+	if args[0] == "status" {
+		st := svc.Status(ctx)
+		return e.show(st, func(w io.Writer) {
+			fmt.Fprintf(w, "Unit:       %s (installed: %v)\nRunning:    %v\nAt boot:    %v\n", st.Unit, st.Installed, st.Active, st.Enabled)
+			if st.UnitStale {
+				fmt.Fprintln(w, "The unit is out of date; run: sudo gonix web service install")
+			}
+		})
+	}
+	if e.DryRun {
+		e.plan.RecordNote("web service " + args[0] + " (systemd unit " + webservice.UnitName + ")")
+		return e.done("")
+	}
+	var msg string
+	switch args[0] {
+	case "install":
+		if !cfg.Web.Enabled {
+			return fmt.Errorf("the web panel is disabled; run: gonix web enable --hostname NAME")
+		}
+		// A server started by hand would hold the control socket and the port.
+		if _, err := e.client(cfg).Status(); err == nil && !svc.Status(ctx).Active {
+			if err := e.client(cfg).Stop(); err != nil {
+				return err
+			}
+			time.Sleep(time.Second)
+		}
+		err, msg = svc.Install(ctx), "The panel now runs as "+webservice.UnitName+" and starts at boot. Open it with: gonix web open"
+	case "restart":
+		err, msg = svc.Restart(ctx), webservice.UnitName+" restarted."
+	case "uninstall":
+		err, msg = svc.Uninstall(ctx), webservice.UnitName+" removed. Start the panel by hand with: gonix web serve"
+	default:
+		return usageErr("usage: gonix web service install|restart|uninstall|status")
+	}
+	if err != nil {
+		return err
+	}
+	e.accountAudit("web_service_"+args[0], webservice.UnitName, nil)
+	return e.done(msg)
 }

@@ -39,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/mrmmg/gonix/main/install.sh | bash 
 یا از خود GoNix به‌روز کنید: `sudo gonix update` آخرین نسخه را از GitHub می‌خواند، checksum از نوع SHA-256 را بررسی
 می‌کند، نسخه‌ی فعلی را با نام `gonix.old` نگه می‌دارد و فایل اجرایی را عوض می‌کند (`--rollback` نسخه‌ی قبلی را
 برمی‌گرداند و `gonix update --check` فقط بررسی می‌کند). منوی **Updates** در TUI می‌گوید نسخه‌ی جدیدی هست و همین دستور را
-نشان می‌دهد. GoNix فقط از Releaseهای GitHub همین پروژه به‌روز می‌شود.
+نشان می‌دهد. اگر پنل وب به‌صورت سرویس اجرا شود (`sudo gonix web service install`)، update آن را روی نسخه‌ی جدید restart می‌کند؛ پنلی که دستی اجرا کرده‌اید تا restart نکنید نسخه‌ی قدیمی را اجرا می‌کند. GoNix فقط از Releaseهای GitHub همین پروژه به‌روز می‌شود.
 
 ## چه چیزی کجا نصب می‌شود؟
 

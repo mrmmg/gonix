@@ -41,7 +41,7 @@ survive every upgrade.
 Or update from GoNix itself: `sudo gonix update` reads the latest release from GitHub, verifies its
 SHA-256 checksum, keeps the current version as `gonix.old` and replaces the binary (`--rollback` puts the
 previous one back; `gonix update --check` only looks). The **Updates** menu in the TUI says when a newer
-release exists and shows this command. GoNix never updates from anywhere but this project's GitHub Releases.
+release exists and shows this command. If the web panel runs as a service (`sudo gonix web service install`), the update restarts it onto the new version; a panel you started by hand keeps running the old one until you restart it. GoNix never updates from anywhere but this project's GitHub Releases.
 
 ## What gets installed, and where
 

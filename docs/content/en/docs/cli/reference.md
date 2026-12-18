@@ -85,6 +85,7 @@ Common `host add` / `host set` flags:
 | ✎ `web setup --hostname NAME [--user NAME] [--open [--for 15m]] [web enable flags]` | One-time setup in one step: creates the first admin if none exists (password from a prompt or stdin), then does `web enable`, then optionally opens the panel. Safe to run again. The TUI has the same wizard: Web panel → Set up the web panel |
 | ✎ `web enable --hostname NAME [--listen ADDR] [--allow CIDR,...] [--window 15m] [--session 15m] [--tls-cert F --tls-key F] [--no-vhost]` | Turn the web panel on and write its protected nginx host (tested with `nginx -t`, rolled back on failure); it stays closed until opened; needs an enabled admin |
 | ✎ `web open [--for 15m]` / `web close` / `web disable` | Open a login window (max 60 minutes), close it, turn the panel off and remove its nginx host |
+| ✎ `web service install\|restart\|uninstall\|status` | Run the panel server as the systemd unit `gonix-web`: it starts at boot and `gonix update` restarts it onto the new version. `web disable` removes the unit. Without it, start the server by hand with `gonix web serve` and restart it yourself after an update |
 | `web status` / `web sessions [kill <user>]` | State, window end and live sessions |
 | ✎ `web user add\|list\|show\|remove\|enable\|disable\|role\|reset-password\|reset-2fa\|recovery` | Panel accounts; passwords come from a prompt or stdin, never an argument |
 | `check [--no-upstreams]` | Config Check |
@@ -116,7 +117,7 @@ Common `host add` / `host set` flags:
 
 | Command | Description |
 |---|---|
-| `update [--check] [--rollback] [--yes]` | Update GoNix from its latest GitHub release: checksum verified, the previous version kept as `gonix.old`, the monitoring exporter restarted (see `update` in the [configuration]({{< relref "../configuration" >}})) |
+| `update [--check] [--rollback] [--yes]` | Update GoNix from its latest GitHub release: checksum verified, the previous version kept as `gonix.old`, the monitoring exporter and the `gonix-web` panel service restarted (see `update` in the [configuration]({{< relref "../configuration" >}})) |
 | `settings show` | Show the update options and the configuration file in use |
 | ✎ `settings set [--update-check=BOOL] [--restart-exporter=BOOL]` | Change the update options (saved to the configuration file; the rest of the file is kept as it was) |
 | `lab status` | Show the lab (a second throw-away Nginx) and the kinds of test host; needs `GONIX_LAB=1` |

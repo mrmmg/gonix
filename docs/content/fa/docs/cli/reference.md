@@ -84,6 +84,7 @@ weight: 1
 | ✎ `web setup --hostname NAME [--user NAME] [--open [--for 15m]] [پرچم‌های web enable]` | راه‌اندازی یک‌باره در یک قدم: اگر admin وجود نداشته باشد می‌سازد (رمز از prompt یا stdin)، سپس `web enable` را انجام می‌دهد و در صورت `--open` پنل را باز می‌کند. اجرای دوباره بی‌خطر است. TUI همین wizard را دارد: Web panel ← Set up the web panel |
 | ✎ `web enable --hostname NAME [--listen ADDR] [--allow CIDR,...] [--window 15m] [--session 15m] [--tls-cert F --tls-key F] [--no-vhost]` | روشن‌کردن پنل وب و نوشتن هاست محافظت‌شدهٔ nginx آن (با `nginx -t` بررسی می‌شود و در خطا برگردانده می‌شود)؛ تا زمان باز‌کردن بسته می‌ماند؛ یک admin فعال لازم است |
 | ✎ `web open [--for 15m]` / `web close` / `web disable` | باز‌کردن پنجرهٔ ورود (حداکثر ۶۰ دقیقه)، بستن آن، خاموش‌کردن پنل و حذف هاست nginx آن |
+| ✎ `web service install\|restart\|uninstall\|status` | اجرای سرور پنل به‌صورت unit سیستمی `gonix-web`: هنگام بوت شروع می‌شود و `gonix update` آن را روی نسخه‌ی جدید restart می‌کند. `web disable` این unit را حذف می‌کند. بدون آن، سرور را با `gonix web serve` دستی اجرا کنید و بعد از هر update خودتان restart کنید |
 | `web status` / `web sessions [kill <user>]` | وضعیت، پایان پنجره و نشست‌های زنده |
 | ✎ `web user add\|list\|show\|remove\|enable\|disable\|role\|reset-password\|reset-2fa\|recovery` | حساب‌های پنل؛ رمز از prompt یا stdin خوانده می‌شود، نه از آرگومان |
 | `check [--no-upstreams]` | Config Check |
@@ -109,7 +110,7 @@ weight: 1
 
 | دستور | توضیح |
 |---|---|
-| `update [--check] [--rollback] [--yes]` | به‌روزرسانی GoNix از آخرین Release در GitHub: بررسی checksum، نگه‌داشتن نسخه‌ی قبلی با نام `gonix.old` و راه‌اندازی دوباره‌ی exporter مانیتورینگ |
+| `update [--check] [--rollback] [--yes]` | به‌روزرسانی GoNix از آخرین Release در GitHub: بررسی checksum، نگه‌داشتن نسخه‌ی قبلی با نام `gonix.old` و راه‌اندازی دوباره‌ی exporter مانیتورینگ و سرویس پنل `gonix-web` |
 | `settings show` | نمایش گزینه‌های به‌روزرسانی و فایل پیکربندی در حال استفاده |
 | ✎ `settings set [--update-check=BOOL] [--restart-exporter=BOOL]` | تغییر گزینه‌های به‌روزرسانی (در فایل پیکربندی ذخیره می‌شود و بقیه‌ی فایل دست‌نخورده می‌ماند) |
 | `lab status` | نمایش لب (یک Nginx جداگانه و دورریختنی) و انواع میزبان آزمایشی؛ به `GONIX_LAB=1` نیاز دارد |

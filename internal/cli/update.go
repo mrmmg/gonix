@@ -14,6 +14,7 @@ import (
 	"github.com/mrmmg/gonix/internal/config"
 	"github.com/mrmmg/gonix/internal/exporter"
 	"github.com/mrmmg/gonix/internal/update"
+	"github.com/mrmmg/gonix/internal/webservice"
 )
 
 func init() {
@@ -59,6 +60,7 @@ func updateCmd(e *env, args []string) error {
 		}
 		logUpdate(cfg, "gonix_update_rolled_back", exe, nil)
 		restartExporters(e, cfg, exe)
+		restartWebPanel(e, cfg)
 		return e.done("Rolled back. The version that was installed before is kept as " + update.BackupPath(exe) + ".")
 	}
 
@@ -100,6 +102,7 @@ func updateCmd(e *env, args []string) error {
 		return err
 	}
 	restartExporters(e, cfg, exe)
+	restartWebPanel(e, cfg)
 	return e.done(fmt.Sprintf("Updated gonix %s → %s. The previous version is kept as %s (undo with: sudo gonix update --rollback).",
 		Version, rel.Version, update.BackupPath(exe)))
 }
@@ -167,5 +170,32 @@ func restartExporters(e *env, cfg *config.Config, exe string) {
 		if !e.JSON {
 			fmt.Fprintf(e.out, "Restarted %s.\n", svc.UnitName())
 		}
+	}
+}
+
+// restartWebPanel makes a running panel use the new binary. The panel is a
+// long-lived process, so after an update it would keep serving the old
+// version from memory. If it runs as the gonix-web unit it is restarted; if
+// it was started by hand it can not be restarted safely, so we say so.
+func restartWebPanel(e *env, cfg *config.Config) {
+	if !cfg.Web.Enabled {
+		return
+	}
+	if _, err := e.client(cfg).Status(); err != nil {
+		return // not running: nothing keeps the old binary
+	}
+	svc := webservice.New(e.cfgPath)
+	if !svc.Status(context.Background()).Active {
+		if !e.JSON {
+			fmt.Fprintln(e.out, "The web panel is still running the old version. Restart it, or run it as a service: sudo gonix web service install")
+		}
+		return
+	}
+	if err := svc.Restart(context.Background()); err != nil {
+		fmt.Fprintf(os.Stderr, "gonix: could not restart %s: %v\n", webservice.UnitName, err)
+		return
+	}
+	if !e.JSON {
+		fmt.Fprintf(e.out, "Restarted %s.\n", webservice.UnitName)
 	}
 }
