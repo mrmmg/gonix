@@ -32,7 +32,7 @@ const defs: Record<string, Def> = {
     columns: [{ key: "name", label: "Name" }, { key: "mode", label: "Mode" }, { key: "entries", label: "Addresses" }, { key: "used_by", label: "Used by" }], pick: (d: never) => d as Record<string, unknown>[] },
   "country-lists": { title: "Country Blocking", subtitle: "Allow or refuse clients by country.", load: api.countryLists,
     columns: [{ key: "name", label: "Name" }, { key: "mode", label: "Mode" }, { key: "countries", label: "Countries" }, { key: "used_by", label: "Used by" }],
-    pick: (d: never) => (d as { lists: Record<string, unknown>[] }).lists,
+    pick: (d: never) => (d as { lists?: Record<string, unknown>[] }).lists ?? [],
     note: (d: never) => ((d as { geoip_ready: boolean }).geoip_ready ? "" : "GeoIP is not set up on this server yet.") },
   "rate-limits": { title: "Rate Limits", subtitle: "How fast one client may ask.", load: api.rateLimits,
     columns: [{ key: "Name", label: "Name" }, { key: "description", label: "Limit" }, { key: "used_by", label: "Used by" }], pick: (d: never) => d as Record<string, unknown>[] },
@@ -40,19 +40,22 @@ const defs: Record<string, Def> = {
     columns: [{ key: "name", label: "Name" }, { key: "method", label: "Method" }, { key: "servers", label: "Servers" }, { key: "used_by", label: "Used by" }], pick: (d: never) => d as Record<string, unknown>[] },
   streams: { title: "Stream Proxies", subtitle: "Forward TCP and UDP ports.", load: api.streams,
     columns: [{ key: "name", label: "Name" }, { key: "protocol", label: "Protocol" }, { key: "port", label: "Port" }, { key: "backend", label: "Backend" }, { key: "enabled", label: "State" }],
-    pick: (d: never) => (d as { proxies: Record<string, unknown>[] }).proxies,
+    pick: (d: never) => (d as { proxies?: Record<string, unknown>[] }).proxies ?? [],
     note: (d: never) => ((d as { ready: boolean }).ready ? "" : (d as { setup?: string }).setup || "Stream support is not active.") },
   "error-pages": { title: "Error Pages", subtitle: "Custom pages for hosts.", load: api.errorPages,
     columns: [{ key: "name", label: "Name" }, { key: "codes", label: "Codes" }, { key: "directory", label: "Folder" }], pick: (d: never) => d as Record<string, unknown>[] },
 }
 
 const route = useRoute()
-const def = computed(() => defs[String(route.meta.list)])
-const { data, loading, error, reload } = useLoad(() => def.value.load())
-const rows = computed(() => (data.value ? def.value.pick(data.value as never) : []).map((r, i) => ({ ...r, id: String(r.name ?? r.Name ?? i) })))
-const note = computed(() => (data.value && def.value.note ? def.value.note(data.value as never) : ""))
+// Read once: App.vue gives every route its own instance. A reactive read lets this page
+// switch to the next list's definition while it still holds the previous list's data.
+const listKey = String(route.meta.list)
+const def = computed(() => defs[listKey])
+const { data, loading, error, reload } = useLoad(() => (def.value ? def.value.load() : Promise.resolve(null)))
+const rows = computed(() => (data.value && def.value ? (Array.isArray(data.value) || typeof data.value === "object" ? def.value.pick(data.value as never) : []) ?? [] : []).map((r, i) => ({ ...r, id: String(r.name ?? r.Name ?? i) })))
+const note = computed(() => (data.value && def.value?.note ? def.value.note(data.value as never) : ""))
 const session = useSession()
-const res = computed(() => resources[String(route.meta.list)])
+const res = computed(() => resources[listKey])
 
 // One dialog for create, edit and delete.
 const dialog = ref(false)
@@ -81,19 +84,19 @@ const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : [])
 
 <template>
   <AppShell>
-    <PageHeader :title="def.title" :subtitle="def.subtitle">
+    <PageHeader :title="def?.title ?? ''" :subtitle="def?.subtitle ?? ''">
       <template v-if="res" #actions><WriteButton @click="openCreate">Add {{ res.noun }}</WriteButton></template>
     </PageHeader>
     <Callout v-if="note" kind="warn" class="mb-4">{{ note }}</Callout>
     <PageState :loading="loading" :error="error" :empty="!rows.length" @retry="reload">
-      <Table :rows="rows" :columns="res ? [...def.columns, { key: 'actions', label: '' }] : def.columns">
+      <Table :rows="rows" :columns="res ? [...(def?.columns ?? []), { key: 'actions', label: '' }] : (def?.columns ?? [])">
         <template v-if="res" #actions="{ row }">
           <span class="inline-flex gap-2" :title="session.canWrite ? undefined : 'Viewers cannot change settings'">
             <Button v-if="res.fromRow" variant="secondary" size="sm" :disabled="!session.canWrite" @click="openEdit(row)">Edit</Button>
             <Button variant="danger-outline" size="sm" :disabled="!session.canWrite" @click="openDelete(row)">Delete</Button>
           </span>
         </template>
-        <template v-for="c in def.columns" :key="c.key" #[c.key]="{ row, value }">
+        <template v-for="c in def?.columns ?? []" :key="c.key" #[c.key]="{ row, value }">
           <Chips v-if="Array.isArray(value)" :items="asList(value)" />
           <Badge v-else-if="c.key === 'enabled'" :kind="value ? 'ok' : 'neutral'" dot>{{ value ? "Enabled" : "Disabled" }}</Badge>
           <span v-else>{{ value ?? (row as Record<string, unknown>)[c.key] }}</span>

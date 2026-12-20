@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, watch } from "vue"
 import { RouterView, useRouter } from "vue-router"
 
 import { on } from "@/api/client"
+import RouteBoundary from "@/components/RouteBoundary.vue"
 import Toasts from "@/components/Toasts.vue"
 import { useSession } from "@/stores/session"
 
@@ -38,6 +39,9 @@ watch(
 </script>
 
 <template>
-  <RouterView />
+  <!-- Keyed by path: /ip-lists to /access-lists reuses ListsPage, and stale data of one list was read with the definition of the other. -->
+  <RouterView v-slot="{ Component, route }">
+    <RouteBoundary :key="route.path"><component :is="Component" /></RouteBoundary>
+  </RouterView>
   <Toasts />
 </template>
