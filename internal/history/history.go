@@ -182,10 +182,15 @@ func (h *History) Restore(ctx context.Context, hash string, tester ConfigTester)
 }
 
 func (h *History) checkout(ctx context.Context, hash string) error {
-	paths := h.existingPaths(ctx)
-	// Also include paths that only exist in the target commit.
+	// git refuses the whole restore when one pathspec is known to neither
+	// the index nor the target commit, e.g. an empty directory (git does
+	// not track those) such as a streams directory whose last proxy was
+	// deleted. Pass only paths git knows on one side or the other.
+	var paths []string
 	for _, p := range h.Paths {
-		if out, _ := h.git(ctx, "ls-tree", "--name-only", hash, "--", p); strings.TrimSpace(out) != "" && !contains(paths, p) {
+		inTarget, _ := h.git(ctx, "ls-tree", "--name-only", hash, "--", p)
+		inIndex, _ := h.git(ctx, "ls-files", "--", p)
+		if strings.TrimSpace(inTarget) != "" || strings.TrimSpace(inIndex) != "" {
 			paths = append(paths, p)
 		}
 	}

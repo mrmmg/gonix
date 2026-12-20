@@ -134,3 +134,33 @@ func TestMessageNamesPanelUser(t *testing.T) {
 		t.Errorf("web: %q", got)
 	}
 }
+
+// An empty tracked directory (git does not track it), e.g. the streams
+// directory after its last proxy was deleted, must not break a restore.
+func TestRestoreWithEmptyTrackedDirectory(t *testing.T) {
+	h, work := newHistory(t)
+	ctx := context.Background()
+	site := filepath.Join(work, "sites-available", "a.com")
+	write(t, site, "v1\n")
+	if err := h.Commit(ctx, "v1"); err != nil {
+		t.Fatal(err)
+	}
+	first, _ := h.Log(ctx, 1)
+	streams := filepath.Join(work, "gonix-streams")
+	os.MkdirAll(streams, 0o755)
+	write(t, filepath.Join(streams, "tcp.conf"), "server {}\n")
+	write(t, site, "v2\n")
+	if err := h.Commit(ctx, "v2"); err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(filepath.Join(streams, "tcp.conf")) // directory stays, empty
+	if err := h.Commit(ctx, "stream deleted"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Restore(ctx, first[0].Hash, fakeTester{ok: true}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(site); string(data) != "v1\n" {
+		t.Errorf("site after restore = %q", data)
+	}
+}
