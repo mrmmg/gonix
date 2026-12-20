@@ -122,18 +122,22 @@ func accessListUser(op string) writeFunc {
 			return "", nil
 		}
 		var err error
+		var msg string
 		switch op {
 		case "add":
 			err = s.AccessLists.AddUser(ctx, list, user, in.Password)
+			msg = fmt.Sprintf("User %s added to %s.", user, list)
 		case "passwd":
 			err = s.AccessLists.SetPassword(ctx, list, user, in.Password)
+			msg = fmt.Sprintf("Password of %s changed.", user)
 		default:
 			err = s.AccessLists.RemoveUser(ctx, list, user)
+			msg = fmt.Sprintf("User %s removed from %s.", user, list)
 		}
 		if err != nil {
 			return "", asUser(err)
 		}
-		return "Done.", nil
+		return msg, nil
 	}
 }
 
