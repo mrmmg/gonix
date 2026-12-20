@@ -46,9 +46,9 @@ function start(a: Act, loc = "") {
   act.value = a
   const h = host.value
   const p = h?.locations?.find((l) => l.path === "/")?.proxy
-  f.value = { upstream: p?.upstream ?? "", group: "", websocket: p?.websocket ?? false, path: loc, cert: h?.ssl?.certificate ?? "", accessList: h?.access_list ?? "", ipList: h?.ip_list ?? "", rateLimit: h?.rate_limit ?? "", bypass: "" }
+  f.value = { upstream: p?.upstream ?? "", group: a === "upstream" ? p?.group ?? "" : "", websocket: p?.websocket ?? false, path: loc, cert: h?.ssl?.certificate ?? "", accessList: h?.access_list ?? "", ipList: h?.ip_list ?? "", rateLimit: h?.rate_limit ?? "", bypass: "" }
   dialog.value = true
-  if (a === "access" || a === "https" || a === "addloc") void loadChoices()
+  if (a === "access" || a === "https" || a === "addloc" || a === "upstream") void loadChoices()
 }
 // Choices for the Access and HTTPS dialogs, read when one opens so a list
 // made a moment ago (in the CLI, the TUI or another tab) is offered.
@@ -72,7 +72,7 @@ async function loadChoices() {
       ip: opts("None", ip.map((x) => x.name), f.value.ipList),
       limit: opts("None", rl.map((x) => x.Name), f.value.rateLimit),
       cert: opts("No HTTPS", gonixCerts.map((x) => x.name), f.value.cert),
-      group: opts("An address (below)", ug.map((x) => x.name), ""),
+      group: opts("An address (below)", ug.map((x) => x.name), f.value.group),
     }
   } catch (e) {
     notify.bad(e instanceof Error ? e.message : String(e))
@@ -81,7 +81,7 @@ async function loadChoices() {
 const call = computed<{ method: "POST" | "PUT" | "PATCH" | "DELETE"; path: string; body?: unknown; title: string; confirm?: string; destructive?: boolean; label?: string }>(() => {
   const h = host.value
   switch (act.value) {
-    case "upstream": return { method: "PATCH", path: base.value, title: "Where requests go", body: { proxy: { upstream: f.value.upstream, websocket: f.value.websocket } } }
+    case "upstream": return { method: "PATCH", path: base.value, title: "Where requests go", body: { proxy: f.value.group ? { group: f.value.group, websocket: f.value.websocket } : { upstream: f.value.upstream, websocket: f.value.websocket } } }
     case "access": return { method: "PATCH", path: base.value, title: "Access", body: { access_list: f.value.accessList, ip_list: f.value.ipList, rate_limit: f.value.rateLimit } }
     case "https": return { method: "PATCH", path: base.value, title: "HTTPS", body: { ssl: { certificate: f.value.cert, http2: true, http3: false, force_https: true } } }
     case "addloc": return { method: "POST", path: base.value + "/locations", title: "Add a location", body: f.value.group ? { path: f.value.path, group: f.value.group } : { path: f.value.path, upstream: f.value.upstream } }
@@ -135,7 +135,7 @@ watch(tab, async (t) => {
               <dt class="text-muted">Presets</dt><dd class="m-0"><Chips :items="host.presets ?? []" /></dd>
             </dl>
             <template v-if="host.managed" #footer>
-              <WriteButton variant="secondary" @click="start('upstream')">Change where requests go</WriteButton>
+              <WriteButton v-if="host.mode === 'reverse_proxy'" variant="secondary" @click="start('upstream')">Change where requests go</WriteButton>
               <WriteButton variant="secondary" @click="start('https')">Change HTTPS</WriteButton>
             </template>
           </Card>
@@ -175,7 +175,8 @@ watch(tab, async (t) => {
     <ActionDialog v-model:open="dialog" :method="call.method" :path="call.path" :body="call.body" :title="call.title"
       :confirm="call.confirm" :destructive="call.destructive" :apply-label="call.label" @done="done">
       <div v-if="act === 'upstream'" class="flex flex-col gap-4">
-        <Field id="e-up" v-model="f.upstream" label="Send requests to" hint="e.g. http://127.0.0.1:3000" />
+        <Select id="e-group" v-model="f.group" label="Upstream group" :options="choices.group" />
+        <Field v-if="!f.group" id="e-up" v-model="f.upstream" label="Send requests to" hint="e.g. http://127.0.0.1:3000" />
         <Checkbox v-model="f.websocket" label="WebSocket support" />
       </div>
       <div v-else-if="act === 'https'" class="flex flex-col gap-4">
