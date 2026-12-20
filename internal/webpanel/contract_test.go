@@ -169,7 +169,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 func TestContractCheckCatchesDrift(t *testing.T) {
 	s := loadSpec(t)
 	ref := map[string]any{"$ref": "#/components/schemas/Me"}
-	good := map[string]any{"username": "a", "role": "admin", "expires_at": "x", "server_time": "x", "seconds_left": 1.0, "must_change_password": false}
+	good := map[string]any{"username": "a", "role": "admin", "expires_at": "x", "server_time": "x", "seconds_left": 1.0, "must_change_password": false, "two_factor": false}
 	if err := s.check(ref, good, "me"); err != nil {
 		t.Fatal(err)
 	}

@@ -4,7 +4,7 @@ Calls the same service layer; never shells to the TUI. Plan/decisions: `.claude/
 
 ## Backend (Go)
 - `internal/webpanel`: `server.go` (open window, sessions, kill), `http.go` (routes/middleware), `api.go` (reads), `write*.go` (writes via safety pipeline), `sessions.go`, `limiter.go`, `spa.go` + `assets_web.go` (embed `dist/`), `run.go`.
-- `internal/webauth`: users store, password crypto, TOTP, recovery, login. `internal/webservice`: systemd service. `internal/webvhost`: nginx vhost fronting the panel. `internal/websetup`: setup helpers.
+- `internal/webauth`: users store, password crypto, TOTP, recovery, login. 2FA is optional per account and off by default (`Add(..., twoFactor)`, `ResetTwoFactor` turns it on, `DisableTwoFactor`); login with the right password and no code answers 401 `code_required` and the LoginPage then asks for the code. `internal/webservice`: systemd service. `internal/webvhost`: nginx vhost fronting the panel. `internal/websetup`: setup helpers.
 - Access model: panel is closed by default; admin opens a time window (`gonix web open` / TUI "Web panel"), optional open token; roles viewer/admin (`ViewerHint.vue`).
 - Contract: `api/openapi.yaml`, enforced by `webpanel/contract_test.go`.
 

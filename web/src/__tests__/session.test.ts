@@ -5,7 +5,7 @@ import * as client from "@/api/client"
 import { formatLeft, useSession } from "@/stores/session"
 
 const me = (seconds_left: number, role: "admin" | "viewer" = "admin"): client.Me => ({
-  username: "alice", role, expires_at: "", server_time: "", seconds_left, must_change_password: false,
+  username: "alice", role, expires_at: "", server_time: "", seconds_left, must_change_password: false, two_factor: false,
 })
 
 describe("formatLeft", () => {

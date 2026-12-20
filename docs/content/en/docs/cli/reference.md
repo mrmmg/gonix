@@ -82,12 +82,12 @@ Common `host add` / `host set` flags:
 |---|---|
 | `logs <domain> [--lines N] [--filter "status:5xx ip:... path:..."] [--summary] [--error]` | Recent requests or errors |
 | `audit [--lines N]` | Latest audited changes |
-| ✎ `web setup --hostname NAME [--user NAME] [--open [--for 15m]] [web enable flags]` | One-time setup in one step: creates the first admin if none exists (password from a prompt or stdin), then does `web enable`, then optionally opens the panel. Safe to run again. The TUI has the same wizard: Web panel → Set up the web panel |
+| ✎ `web setup --hostname NAME [--user NAME] [--2fa] [--open [--for 15m]] [web enable flags]` | One-time setup in one step: creates the first admin if none exists (password from a prompt or stdin; two-factor login only with `--2fa`), then does `web enable`, then optionally opens the panel. Safe to run again. The TUI has the same wizard: Web panel → Set up the web panel |
 | ✎ `web enable --hostname NAME [--listen ADDR] [--allow CIDR,...] [--window 15m] [--session 15m] [--tls-cert F --tls-key F] [--no-vhost]` | Turn the web panel on and write its protected nginx host (tested with `nginx -t`, rolled back on failure); it stays closed until opened; needs an enabled admin. With `--no-vhost` and a loopback `--listen 127.0.0.1:PORT` the panel is reached directly at `http://127.0.0.1:PORT/` (no TLS, `web.direct: true`); with a Unix socket, `--hostname` is still the name your own proxy serves |
 | ✎ `web open [--for 15m]` / `web close` / `web disable` | Open a login window (max 60 minutes), close it, turn the panel off and remove its nginx host |
 | ✎ `web service install\|restart\|uninstall\|status` | Run the panel server as the systemd unit `gonix-web`: it starts at boot and `gonix update` restarts it onto the new version. `web disable` removes the unit. Without it, start the server by hand with `gonix web serve` and restart it yourself after an update |
 | `web status` / `web sessions [kill <user>]` | State, window end and live sessions |
-| ✎ `web user add\|list\|show\|remove\|enable\|disable\|role\|reset-password\|reset-2fa\|recovery` | Panel accounts; passwords come from a prompt or stdin, never an argument |
+| ✎ `web user add\|list\|show\|remove\|enable\|disable\|role\|reset-password\|reset-2fa\|disable-2fa\|recovery` | Panel accounts; passwords come from a prompt or stdin, never an argument. Two-factor login (authenticator app and recovery codes) is optional and off by default: turn it on with `web user add --2fa` or later with `reset-2fa`, and off with `disable-2fa` |
 | `check [--no-upstreams]` | Config Check |
 | `cert list [--letsencrypt DIR\|none]` | Certificates and their expiry, certbot's included |
 | ✎ `cert renew <name> [--force]` | Renew a certbot certificate (skipped unless due, or `--force`) |

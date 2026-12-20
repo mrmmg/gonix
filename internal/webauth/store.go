@@ -42,7 +42,7 @@ var (
 	ErrBadRole      = errors.New("the role must be admin or viewer")
 	ErrWeakPassword = fmt.Errorf("the password must be at least %d characters", MinPassword)
 	ErrLooseMode    = errors.New("refusing to use a file or directory that other users can access")
-	ErrNoKey        = errors.New("the encryption key is missing; run 'gonix web enable' or reset 2FA for every user")
+	ErrNoKey        = errors.New("the encryption key is missing; run 'gonix web enable' or reset two-factor for every user that has it")
 	usernamePattern = regexp.MustCompile(`^[a-z0-9._-]{3,32}$`)
 )
 
@@ -368,8 +368,10 @@ type Enrollment struct {
 
 const issuer = "GoNix"
 
-// Add creates a user with a password, a fresh TOTP secret and recovery codes.
-func (s *Store) Add(name, role, password string) (Enrollment, error) {
+// Add creates a user with a password. With twoFactor it also makes a fresh
+// TOTP secret and recovery codes; without it the password alone signs in,
+// and two-factor can be turned on later with ResetTwoFactor.
+func (s *Store) Add(name, role, password string, twoFactor bool) (Enrollment, error) {
 	if err := ValidateUsername(name); err != nil {
 		return Enrollment{}, err
 	}
@@ -388,9 +390,11 @@ func (s *Store) Add(name, role, password string) (Enrollment, error) {
 	if err != nil {
 		return Enrollment{}, err
 	}
-	enr, u, err := s.newSecondFactor(name)
-	if err != nil {
-		return Enrollment{}, err
+	enr, u := Enrollment{Username: name}, User{}
+	if twoFactor {
+		if enr, u, err = s.newSecondFactor(name); err != nil {
+			return Enrollment{}, err
+		}
 	}
 	now := s.Now().UTC()
 	u.Username, u.Role, u.Enabled, u.PasswordHash = name, role, true, hash
@@ -488,7 +492,7 @@ func (s *Store) ResetPassword(name, password string) error {
 }
 
 // ChangeOwnPassword is the self-service change: it needs the current
-// password and a valid TOTP or recovery code, and clears must_change_password.
+// password and, when two-factor is on, a valid TOTP or recovery code, and clears must_change_password.
 // It works on a ReadOnly store.
 func (s *Store) ChangeOwnPassword(name, current, code, next string) error {
 	if err := ValidatePassword(next); err != nil {
@@ -511,8 +515,14 @@ func (s *Store) ChangeOwnPassword(name, current, code, next string) error {
 	})
 }
 
-// ResetTwoFactor makes a new TOTP secret and recovery codes.
+// ResetTwoFactor makes a new TOTP secret and recovery codes. For an account
+// without two-factor it turns it on.
 func (s *Store) ResetTwoFactor(name string) (Enrollment, error) {
+	if !s.ReadOnly {
+		if err := s.EnsureKey(); err != nil {
+			return Enrollment{}, err
+		}
+	}
 	enr, nu, err := s.newSecondFactor(name)
 	if err != nil {
 		return Enrollment{}, err
@@ -528,6 +538,26 @@ func (s *Store) ResetTwoFactor(name string) (Enrollment, error) {
 	return enr, err
 }
 
+// ErrNoTwoFactor is returned for a two-factor action on an account that has
+// two-factor off.
+var ErrNoTwoFactor = errors.New("two-factor login is off for this account; turn it on first")
+
+// DisableTwoFactor removes the TOTP secret and the recovery codes, so the
+// password alone signs in.
+func (s *Store) DisableTwoFactor(name string) error {
+	return s.mutate(func(users []User) ([]User, error) {
+		i := find(users, name)
+		if i < 0 {
+			return nil, ErrNotFound
+		}
+		if users[i].TOTPSecret == "" {
+			return nil, ErrNoTwoFactor
+		}
+		users[i].TOTPSecret, users[i].TOTPLastStep, users[i].RecoveryCodes = "", 0, nil
+		return users, nil
+	})
+}
+
 // NewRecovery regenerates the recovery codes only.
 func (s *Store) NewRecovery(name string) ([]string, error) {
 	plain, hashes, err := NewRecoveryCodes()
@@ -538,6 +568,9 @@ func (s *Store) NewRecovery(name string) ([]string, error) {
 		i := find(users, name)
 		if i < 0 {
 			return nil, ErrNotFound
+		}
+		if users[i].TOTPSecret == "" {
+			return nil, ErrNoTwoFactor
 		}
 		users[i].RecoveryCodes = hashes
 		return users, nil

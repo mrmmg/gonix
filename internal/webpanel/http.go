@@ -243,6 +243,12 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sess, err := s.store.Authenticate(user, req.Password, req.Code, ip)
+	if errors.Is(err, webauth.ErrCodeRequired) {
+		// The password was right and the account has two-factor on: ask for
+		// the code. Not a failure, so it does not count toward a lockout.
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "Enter the code from your authenticator app.", "code_required": true})
+		return
+	}
 	if err != nil {
 		lockedIP := s.ipLim.fail(ipKey, now)
 		lockedUser := s.userLim.fail(userKey, now)
@@ -274,7 +280,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	ss := Session{
 		User: sess.Info.Username, Role: sess.Info.Role, IP: ip, Created: now,
-		Expires: s.sessionLifetime(), MustChange: sess.Info.MustChangePassword, ua: uaHash(r.UserAgent()),
+		Expires: s.sessionLifetime(), MustChange: sess.Info.MustChangePassword, TwoFactor: sess.Info.TwoFactor, ua: uaHash(r.UserAgent()),
 	}
 	s.sess.create(ss, token)
 	s.ipLim.success(ipKey)
@@ -291,6 +297,7 @@ func meBody(ss Session, now time.Time) map[string]any {
 	return map[string]any{
 		"username": ss.User, "role": ss.Role, "expires_at": ss.Expires, "server_time": now,
 		"seconds_left": int(ss.Expires.Sub(now).Seconds()), "must_change_password": ss.MustChange,
+		"two_factor": ss.TwoFactor,
 	}
 }
 

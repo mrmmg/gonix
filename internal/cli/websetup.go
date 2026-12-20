@@ -16,6 +16,7 @@ func webSetup(e *env, args []string) error {
 	fs := flag.NewFlagSet("web setup", flag.ContinueOnError)
 	user := fs.String("user", "admin", "name of the first admin account (used only when no enabled admin exists)")
 	open := fs.Bool("open", false, "open the panel when setup is done")
+	twoFA := fs.Bool("2fa", false, "turn on two-factor login for the new admin account")
 	forFlag := fs.String("for", "", "window length for --open")
 	for _, n := range []string{"hostname", "listen", "allow", "window", "session", "tls-cert", "tls-key"} {
 		fs.String(n, "", "same as 'web enable'")
@@ -29,7 +30,7 @@ func webSetup(e *env, args []string) error {
 	var fwd []string
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "user", "open", "for":
+		case "user", "open", "for", "2fa":
 		default:
 			fwd = append(fwd, "--"+f.Name+"="+f.Value.String())
 		}
@@ -38,8 +39,8 @@ func webSetup(e *env, args []string) error {
 	if err != nil {
 		return err
 	}
-	// Fail before the account is created: otherwise the 2FA secret and the
-	// recovery codes are printed for a panel that is never enabled.
+	// Fail before the account is created: otherwise the account (and its 2FA
+	// secret, with --2fa) is made for a panel that is never enabled.
 	if err := setupCertCheck(cfg, fs); err != nil {
 		return err
 	}
@@ -60,7 +61,7 @@ func webSetup(e *env, args []string) error {
 			if err != nil {
 				return err
 			}
-			enr, err := store.Add(*user, "admin", pw)
+			enr, err := store.Add(*user, "admin", pw, *twoFA)
 			e.accountAudit("web_user_added", *user+" (admin)", err)
 			if err != nil {
 				return err

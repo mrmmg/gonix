@@ -52,11 +52,11 @@ func newEnv(t *testing.T, mod func(*config.WebConfig)) *env {
 	rw := webauth.Open(filepath.Join(dir, "web"), false)
 	clk := &clock{t: time.Unix(1_800_000_000, 0)}
 	rw.Now = clk.now
-	enr, err := rw.Add("alice", webauth.RoleAdmin, pass)
+	enr, err := rw.Add("alice", webauth.RoleAdmin, pass, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rw.Add("viewer1", webauth.RoleViewer, pass)
+	rw.Add("viewer1", webauth.RoleViewer, pass, true)
 
 	cfg := config.Default().Web
 	cfg.Enabled, cfg.Hostname = true, host
@@ -480,7 +480,7 @@ func TestDisabledOrDemotedAccountLosesTheSessionAtOnce(t *testing.T) {
 
 	e2 := newEnv(t, nil)
 	tok = e2.loginOK("alice", opts{})
-	e2.store.Add("bob", webauth.RoleAdmin, pass)
+	e2.store.Add("bob", webauth.RoleAdmin, pass, true)
 	e2.store.SetRole("alice", webauth.RoleViewer)
 	var me map[string]any
 	json.Unmarshal(e2.do("GET", "/api/v1/auth/me", nil, opts{cookie: tok}).Body.Bytes(), &me)
@@ -653,5 +653,52 @@ func TestLogoutEndsOnlyThatSession(t *testing.T) {
 	}
 	if !e.s.isOpen() {
 		t.Fatal("logout must not close the window")
+	}
+}
+
+// An account without two-factor signs in with the password alone; one with
+// it gets code_required (not a lockout strike) when the code is missing.
+func TestLoginWithoutTwoFactor(t *testing.T) {
+	e := newEnv(t, nil)
+	if _, err := e.store.Add("bob", webauth.RoleViewer, pass, false); err != nil {
+		t.Fatal(err)
+	}
+	w := e.do("POST", "/api/v1/auth/login", map[string]string{"username": "bob", "password": pass}, opts{})
+	if w.Code != 200 {
+		t.Fatalf("password-only login: %d %s", w.Code, w.Body)
+	}
+	var me map[string]any
+	json.Unmarshal(w.Body.Bytes(), &me)
+	if me["two_factor"] != false || me["username"] != "bob" {
+		t.Fatalf("me = %v", me)
+	}
+	ok := e.do("POST", "/api/v1/auth/password", map[string]string{"current_password": pass, "new_password": "a-new-password-2"}, opts{cookie: tokenOf(w)})
+	if ok.Code != 200 {
+		t.Fatalf("password change without a code: %d %s", ok.Code, ok.Body)
+	}
+	if w := e.do("POST", "/api/v1/auth/login", map[string]string{"username": "carol", "password": pass}, opts{}); w.Code != 401 || strings.Contains(w.Body.String(), "code_required") {
+		t.Fatalf("unknown user: %d %s", w.Code, w.Body)
+	}
+
+	// alice has two-factor on: the right password and no code asks for one,
+	// many times over without locking the account.
+	for i := 0; i < 10; i++ {
+		w := e.do("POST", "/api/v1/auth/login", map[string]string{"username": "alice", "password": pass}, opts{})
+		if w.Code != 401 || !strings.Contains(w.Body.String(), `"code_required":true`) {
+			t.Fatalf("no code: %d %s", w.Code, w.Body)
+		}
+	}
+	// a wrong password without a code does not reveal that a code is needed
+	if w := e.do("POST", "/api/v1/auth/login", map[string]string{"username": "alice", "password": "wrong-password-xx"}, opts{}); strings.Contains(w.Body.String(), "code_required") {
+		t.Fatalf("wrong password leaked code_required: %s", w.Body)
+	}
+	e.clk.add(31 * time.Second)
+	w = e.login("alice", pass, e.code(), opts{})
+	if w.Code != 200 {
+		t.Fatalf("login with code: %d %s", w.Code, w.Body)
+	}
+	json.Unmarshal(w.Body.Bytes(), &me)
+	if me["two_factor"] != true {
+		t.Fatalf("me = %v", me)
 	}
 }

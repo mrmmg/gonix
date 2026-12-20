@@ -27,7 +27,7 @@ func init() {
 	register(
 		command{path: "web enable", write: true, args: "--hostname NAME [--listen ADDR] [--allow CIDR,...] [--window 15m] [--session 15m] [--always-on] [--require-open-token]",
 			summary: "Turn the web panel on (it stays closed until 'web open'); needs an enabled admin", run: webEnable},
-		command{path: "web setup", write: true, args: "--hostname NAME [--user NAME] [--open] [--for 15m] [web enable flags]   (admin password on stdin or prompt)",
+		command{path: "web setup", write: true, args: "--hostname NAME [--user NAME] [--2fa] [--open] [--for 15m] [web enable flags]   (admin password on stdin or prompt)",
 			summary: "One-step setup: create the first admin if none exists, enable the panel, optionally open it", run: webSetup},
 		command{path: "web disable", write: true, summary: "Close the panel and turn it off; accounts are kept", run: webDisable},
 		command{path: "web serve", args: "[--dev]", summary: "Run the panel server in the foreground (started by 'web open')", run: webServe},

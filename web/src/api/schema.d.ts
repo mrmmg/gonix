@@ -16,6 +16,7 @@ export type Me = {
   server_time: string
   seconds_left: number
   must_change_password: boolean
+  two_factor: boolean
 }
 
 export type Redirect = {

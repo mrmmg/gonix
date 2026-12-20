@@ -57,7 +57,7 @@ export const useSession = defineStore("session", () => {
     }
   }
 
-  async function login(username: string, password: string, code: string) {
+  async function login(username: string, password: string, code = "") {
     const next = await api.login(username, password, code)
     expired.value = false
     set(next)

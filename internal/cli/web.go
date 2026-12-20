@@ -19,7 +19,7 @@ var webDir = webauth.DefaultDir
 
 func init() {
 	register(
-		command{path: "web user add", write: true, args: "<name> --role admin|viewer   (password on stdin or prompt)", summary: "Create a web panel account; shows the 2FA QR and recovery codes once", run: webUserAdd},
+		command{path: "web user add", write: true, args: "<name> --role admin|viewer [--2fa]   (password on stdin or prompt)", summary: "Create a web panel account; two-factor is off unless --2fa (then the QR and recovery codes are shown once)", run: webUserAdd},
 		command{path: "web user list", summary: "List web panel accounts", run: webUserList},
 		command{path: "web user show", args: "<name>", summary: "Show one account (never any secret)", run: webUserShow},
 		command{path: "web user remove", write: true, args: "<name> --yes", summary: "Delete an account", run: webUserRemove},
@@ -27,7 +27,8 @@ func init() {
 		command{path: "web user disable", write: true, args: "<name>", summary: "Stop an account from logging in", run: webUserEnable(false)},
 		command{path: "web user role", write: true, args: "<name> admin|viewer", summary: "Change an account's role", run: webUserRole},
 		command{path: "web user reset-password", write: true, args: "<name>   (new password on stdin or prompt)", summary: "Set a new password; it must be changed at the next login", run: webUserResetPassword},
-		command{path: "web user reset-2fa", write: true, args: "<name>", summary: "New authenticator secret and recovery codes, shown once", run: webUserReset2FA},
+		command{path: "web user reset-2fa", write: true, args: "<name>", summary: "Turn two-factor on, or renew it: new authenticator secret and recovery codes, shown once", run: webUserReset2FA},
+		command{path: "web user disable-2fa", write: true, args: "<name> --yes", summary: "Turn two-factor off: the password alone signs in", run: webUserDisable2FA},
 		command{path: "web user recovery", write: true, args: "<name>", summary: "New recovery codes, shown once", run: webUserRecovery},
 	)
 }
@@ -72,6 +73,7 @@ func readNewPassword(what string) (string, error) {
 func webUserAdd(e *env, args []string) error {
 	fs := flag.NewFlagSet("web user add", flag.ContinueOnError)
 	role := fs.String("role", "", "admin or viewer")
+	twoFA := fs.Bool("2fa", false, "turn on two-factor login (authenticator app and recovery codes)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -92,7 +94,7 @@ func webUserAdd(e *env, args []string) error {
 	if err != nil {
 		return err
 	}
-	enr, err := e.store().Add(pos[0], *role, pw)
+	enr, err := e.store().Add(pos[0], *role, pw, *twoFA)
 	e.accountAudit("web_user_added", pos[0]+" ("+*role+")", err)
 	if err != nil {
 		return err
@@ -244,7 +246,23 @@ func webUserReset2FA(e *env, args []string) error {
 	if err != nil {
 		return err
 	}
-	return e.showEnrollment(enr, "Two-factor login for "+name+" reset.")
+	return e.showEnrollment(enr, "Two-factor login for "+name+" is on with a new secret.")
+}
+
+func webUserDisable2FA(e *env, args []string) error {
+	name, err := nameArg(flag.NewFlagSet("web user disable-2fa", flag.ContinueOnError), args)
+	if err != nil {
+		return err
+	}
+	if err := e.confirm("turning off two-factor login for " + name); err != nil {
+		return err
+	}
+	err = e.store().DisableTwoFactor(name)
+	e.accountAudit("web_user_2fa_disabled", name, err)
+	if err != nil {
+		return err
+	}
+	return e.done("Two-factor login for " + name + " is off; the password alone signs in.")
 }
 
 func webUserRecovery(e *env, args []string) error {

@@ -24,7 +24,7 @@ func TestWebUserLifecycleAndSecrets(t *testing.T) {
 	const pw = "a-long-test-password"
 
 	stdin = strings.NewReader(pw + "\n")
-	out := h.ok("--json", "web", "user", "add", "alice", "--role", "admin")
+	out := h.ok("--json", "web", "user", "add", "alice", "--role", "admin", "--2fa")
 	var add struct {
 		Enrollment webauth.Enrollment `json:"enrollment"`
 	}
@@ -34,7 +34,7 @@ func TestWebUserLifecycleAndSecrets(t *testing.T) {
 
 	// The text form draws a QR and prints the codes once.
 	stdin = strings.NewReader(pw + "\n")
-	text := h.ok("web", "user", "add", "bob", "--role", "viewer")
+	text := h.ok("web", "user", "add", "bob", "--role", "viewer", "--2fa")
 	if !strings.Contains(text, "Recovery codes") || !strings.Contains(text, "otpauth://totp/GoNix:bob") || !strings.ContainsAny(text, "█▀▄") {
 		t.Fatalf("text enrollment:\n%s", text)
 	}
@@ -110,4 +110,45 @@ func TestWebUserResetsAreAudited(t *testing.T) {
 		}
 	}
 	_ = time.Now
+}
+
+// Two-factor is off unless --2fa: no secret, no codes, and it can be
+// turned on and off later.
+func TestWebUserTwoFactorOptional(t *testing.T) {
+	h, _ := webHarness(t)
+	stdin = strings.NewReader("a-long-test-password\n")
+	out := h.ok("--json", "web", "user", "add", "alice", "--role", "admin")
+	var add struct {
+		Enrollment webauth.Enrollment `json:"enrollment"`
+	}
+	if err := json.Unmarshal([]byte(out), &add); err != nil || add.Enrollment.TOTPSecret != "" || len(add.Enrollment.RecoveryCodes) != 0 {
+		t.Fatalf("add without --2fa: %v\n%s", err, out)
+	}
+	stdin = strings.NewReader("a-long-test-password\n")
+	if text := h.ok("web", "user", "add", "bob", "--role", "viewer"); strings.Contains(text, "otpauth") || strings.Contains(text, "Recovery codes") {
+		t.Fatalf("text add without --2fa:\n%s", text)
+	}
+	twoFA := func() bool {
+		var u webauth.Info
+		json.Unmarshal([]byte(h.ok("--json", "web", "user", "show", "alice")), &u)
+		return u.TwoFactor
+	}
+	if twoFA() {
+		t.Fatal("two-factor must be off by default")
+	}
+	if out := h.fails(1, "web", "user", "recovery", "alice"); !strings.Contains(out, "two-factor login is off") {
+		t.Fatalf("recovery with 2FA off: %s", out)
+	}
+	h.fails(1, "web", "user", "disable-2fa", "alice", "--yes")
+	if text := h.ok("web", "user", "reset-2fa", "alice"); !strings.Contains(text, "otpauth://totp/GoNix:alice") {
+		t.Fatalf("reset-2fa must turn it on:\n%s", text)
+	}
+	if !twoFA() {
+		t.Fatal("two-factor should be on after reset-2fa")
+	}
+	h.fails(1, "web", "user", "disable-2fa", "alice") // needs --yes
+	h.ok("web", "user", "disable-2fa", "alice", "--yes")
+	if twoFA() {
+		t.Fatal("two-factor should be off after disable-2fa")
+	}
 }

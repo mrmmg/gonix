@@ -53,7 +53,7 @@ describe("navigation", () => {
     setActivePinia(pinia)
     const session = useSession()
     session.loaded = true
-    session.me = { username: "a", role: "admin", expires_at: "", server_time: "", seconds_left: 3600, must_change_password: false }
+    session.me = { username: "a", role: "admin", expires_at: "", server_time: "", seconds_left: 3600, must_change_password: false, two_factor: false }
     const app = mount(App, {
       global: { plugins: [pinia, router], config: { errorHandler: (e: unknown) => { errors.push(e) } } },
       attachTo: document.body,

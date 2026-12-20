@@ -28,6 +28,7 @@ type Session struct {
 	Created    time.Time `json:"created"`
 	Expires    time.Time `json:"expires"`
 	MustChange bool      `json:"must_change_password"`
+	TwoFactor  bool      `json:"-"` // the account asks for a code; shown on /auth/me
 
 	hash string // sha256 of the token, hex
 	ua   string // sha256 of the User-Agent

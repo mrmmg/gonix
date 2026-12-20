@@ -28,6 +28,7 @@ func webSetupFields(deps Deps, needAdmin bool) []wizardField {
 		f = append(f,
 			wizardField{Key: "user", Label: "First admin user name:", Kind: fieldText, Default: "admin", Validate: webauth.ValidateUsername},
 			wizardField{Key: "password", Label: "Admin password (at least 12 characters):", Kind: fieldText, Sensitive: true, Validate: webauth.ValidatePassword},
+			wizardField{Key: "twofa", Label: "Turn on two-factor login (authenticator app) for this admin?", Kind: fieldBool},
 		)
 	}
 	f = append(f,
@@ -56,7 +57,7 @@ func newWebSetupWizard(deps Deps) *wizardScreen {
 		}
 		var enrollment string
 		if needAdmin {
-			enr, err := webStore(deps).Add(v["user"], "admin", v["password"])
+			enr, err := webStore(deps).Add(v["user"], "admin", v["password"], v["twofa"] == "yes")
 			webAudit(deps, "web_user_added", v["user"]+" (admin)", err)
 			if err != nil {
 				return fail(err)
@@ -100,7 +101,11 @@ func newWebSetupWizard(deps Deps) *wizardScreen {
 	}, back).withReview(func(v map[string]string) []string {
 		out := []string{"Host name → " + v["hostname"]}
 		if needAdmin {
-			out = append(out, "Create admin → "+v["user"])
+			tf := "two-factor off"
+			if v["twofa"] == "yes" {
+				tf = "two-factor on"
+			}
+			out = append(out, "Create admin → "+v["user"]+" ("+tf+")")
 		}
 		if v["vhost"] == "yes" {
 			out = append(out, "Write the nginx host (tested with nginx -t, rolled back on failure)")

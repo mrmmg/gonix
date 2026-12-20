@@ -56,6 +56,7 @@ wizard asks for the same things as `gonix web setup` and its flags, and runs the
 | Wizard question | CLI flag |
 |---|---|
 | First admin user name and password (only if no admin exists) | `--user`, password from a prompt |
+| Turn on two-factor login for this admin? (default No) | `--2fa` |
 | Host name | `--hostname` |
 | Write the nginx host? | `--no-vhost` when you answer No |
 | Listen, allowed CIDRs, login window, session length, single-use link (under *advanced*) | `--listen`, `--allow`, `--window`, `--session`, `--require-open-token` |
@@ -63,3 +64,9 @@ wizard asks for the same things as `gonix web setup` and its flags, and runs the
 
 You do this **once**. Afterwards you only open the login window (**Open the login window**, or
 `gonix web open --for 20m`) when you need the panel. Running the setup again is safe: an existing admin is kept.
+
+Two-factor login (a code from an authenticator app, plus one-time recovery codes) is optional for each account
+and off by default: such an account signs in with its password alone. **Web panel → Users** turns it on or
+off per account (**Turn on two-factor**, **Reset two-factor**, **Turn off two-factor**), the same as
+`gonix web user add --2fa`, `web user reset-2fa` and `web user disable-2fa`. The QR code and the recovery codes
+are shown once, when it is turned on.

@@ -21,7 +21,7 @@ func newStore(t *testing.T) *Store {
 
 func addAdmin(t *testing.T, s *Store, name string) Enrollment {
 	t.Helper()
-	enr, err := s.Add(name, RoleAdmin, goodPass)
+	enr, err := s.Add(name, RoleAdmin, goodPass, true)
 	if err != nil {
 		t.Fatalf("Add %s: %v", name, err)
 	}
@@ -227,7 +227,7 @@ func TestLoginAndReplay(t *testing.T) {
 func TestAllLoginFailuresLookTheSame(t *testing.T) {
 	s := newStore(t)
 	enr := addAdmin(t, s, "alice")
-	s.Add("viewer1", RoleViewer, goodPass)
+	s.Add("viewer1", RoleViewer, goodPass, true)
 	s.SetEnabled("viewer1", false)
 	code := codeNow(t, s, enr)
 
@@ -271,7 +271,7 @@ func TestRecoveryCodeIsSingleUse(t *testing.T) {
 func TestLastAdminProtection(t *testing.T) {
 	s := newStore(t)
 	addAdmin(t, s, "alice")
-	s.Add("bob", RoleViewer, goodPass)
+	s.Add("bob", RoleViewer, goodPass, true)
 
 	for name, f := range map[string]func() error{
 		"remove":  func() error { return s.Remove("alice") },
@@ -302,20 +302,20 @@ func TestLastAdminProtection(t *testing.T) {
 
 func TestAddValidation(t *testing.T) {
 	s := newStore(t)
-	if _, err := s.Add("Bad Name", RoleAdmin, goodPass); !errors.Is(err, ErrBadUsername) {
+	if _, err := s.Add("Bad Name", RoleAdmin, goodPass, true); !errors.Is(err, ErrBadUsername) {
 		t.Fatalf("bad name: %v", err)
 	}
-	if _, err := s.Add("alice", "root", goodPass); !errors.Is(err, ErrBadRole) {
+	if _, err := s.Add("alice", "root", goodPass, true); !errors.Is(err, ErrBadRole) {
 		t.Fatalf("bad role: %v", err)
 	}
-	if _, err := s.Add("alice", RoleAdmin, "short"); !errors.Is(err, ErrWeakPassword) {
+	if _, err := s.Add("alice", RoleAdmin, "short", true); !errors.Is(err, ErrWeakPassword) {
 		t.Fatalf("weak password: %v", err)
 	}
 	if _, err := os.Stat(s.usersPath()); !os.IsNotExist(err) {
 		t.Fatal("a refused add must not create the file")
 	}
 	addAdmin(t, s, "alice")
-	if _, err := s.Add("alice", RoleViewer, goodPass); !errors.Is(err, ErrExists) {
+	if _, err := s.Add("alice", RoleViewer, goodPass, true); !errors.Is(err, ErrExists) {
 		t.Fatalf("duplicate: %v", err)
 	}
 }
@@ -357,7 +357,7 @@ func TestChangeOwnPasswordOnReadOnlyStore(t *testing.T) {
 
 	ro := Open(s.Dir, true)
 	// the panel's store cannot manage accounts...
-	if _, err := ro.Add("mallory", RoleAdmin, goodPass); err == nil {
+	if _, err := ro.Add("mallory", RoleAdmin, goodPass, true); err == nil {
 		t.Fatal("a read-only store must not add users")
 	}
 	if err := ro.SetRole("alice", RoleViewer); err == nil {
@@ -396,7 +396,7 @@ func TestDisabledUserCannotChangePassword(t *testing.T) {
 func TestSecretsNeverInListShowOrJSON(t *testing.T) {
 	s := newStore(t)
 	enr := addAdmin(t, s, "alice")
-	s.Add("bob", RoleViewer, "another-long-password")
+	s.Add("bob", RoleViewer, "another-long-password", true)
 
 	list, _ := s.List()
 	one, _ := s.Get("alice")
@@ -437,5 +437,74 @@ func TestOTPAuthURI(t *testing.T) {
 		if !strings.Contains(u, want) {
 			t.Errorf("%s missing %q", u, want)
 		}
+	}
+}
+
+// Two-factor is optional: without it the password alone signs in, and it can
+// be turned on and off.
+func TestTwoFactorOptional(t *testing.T) {
+	s := newStore(t)
+	enr, err := s.Add("alice", RoleAdmin, goodPass, false)
+	if err != nil || enr.TOTPSecret != "" || len(enr.RecoveryCodes) != 0 {
+		t.Fatalf("add without 2FA: %+v %v", enr, err)
+	}
+	if info, _ := s.Get("alice"); info.TwoFactor || info.RecoveryCodesLeft != 0 {
+		t.Fatalf("info: %+v", info)
+	}
+	if _, err := s.Authenticate("alice", goodPass, "", "1.1.1.1"); err != nil {
+		t.Fatalf("password-only login: %v", err)
+	}
+	if _, err := s.Authenticate("alice", "wrong-password-x", "", "1.1.1.1"); err != ErrBadCredentials {
+		t.Fatalf("wrong password: %v", err)
+	}
+	if _, err := s.NewRecovery("alice"); !errors.Is(err, ErrNoTwoFactor) {
+		t.Fatalf("recovery without 2FA: %v", err)
+	}
+	if err := s.DisableTwoFactor("alice"); !errors.Is(err, ErrNoTwoFactor) {
+		t.Fatalf("disable without 2FA: %v", err)
+	}
+	if err := s.ChangeOwnPassword("alice", goodPass, "", "a-brand-new-password"); err != nil {
+		t.Fatalf("password change without 2FA: %v", err)
+	}
+
+	// Turn it on: now a code is needed, and its absence says so.
+	enr, err = s.ResetTwoFactor("alice")
+	if err != nil || enr.TOTPSecret == "" || len(enr.RecoveryCodes) != 10 {
+		t.Fatalf("turn on: %+v %v", enr, err)
+	}
+	if _, err := s.Authenticate("alice", "a-brand-new-password", "", "1.1.1.1"); !errors.Is(err, ErrCodeRequired) {
+		t.Fatalf("no code with 2FA on: %v", err)
+	}
+	if _, err := s.Authenticate("alice", "wrong-password-x", "", "1.1.1.1"); err != ErrBadCredentials {
+		t.Fatalf("wrong password, no code: %v", err)
+	}
+	if _, err := s.Authenticate("alice", "a-brand-new-password", codeNow(t, s, enr), "1.1.1.1"); err != nil {
+		t.Fatalf("login with code: %v", err)
+	}
+
+	// Turn it off again.
+	if err := s.DisableTwoFactor("alice"); err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := s.Get("alice"); info.TwoFactor || info.RecoveryCodesLeft != 0 {
+		t.Fatalf("after disable: %+v", info)
+	}
+	if _, err := s.Authenticate("alice", "a-brand-new-password", "", "1.1.1.1"); err != nil {
+		t.Fatalf("password-only login after disable: %v", err)
+	}
+}
+
+// An account without two-factor needs no key file.
+func TestNoTwoFactorNeedsNoKeyUntilTurnedOn(t *testing.T) {
+	s := newStore(t)
+	if _, err := s.Add("alice", RoleAdmin, goodPass, false); err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(filepath.Join(s.Dir, "secret.key"))
+	if _, err := s.Authenticate("alice", goodPass, "", "1.1.1.1"); err != nil {
+		t.Fatalf("login without key: %v", err)
+	}
+	if _, err := s.ResetTwoFactor("alice"); err != nil {
+		t.Fatalf("turning 2FA on must create the key: %v", err)
 	}
 }

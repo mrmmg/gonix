@@ -22,25 +22,38 @@ const busy = ref(false)
 const error = ref("")
 const alreadyActive = ref(false)
 
-function next() {
+// Step 1 sends the password alone. An account with two-factor off is signed
+// in at once; one with it on answers code_required and step 2 asks for the code.
+async function next() {
+  if (busy.value) return
   error.value = ""
+  alreadyActive.value = false
   if (!username.value.trim() || !password.value) {
     error.value = "Enter your username and password."
     return
   }
-  step.value = 2
+  await attempt("")
 }
 
 async function submit() {
   if (busy.value || !code.value) return
+  await attempt(code.value)
+}
+
+async function attempt(withCode: string) {
   busy.value = true
   error.value = ""
   alreadyActive.value = false
   try {
-    await session.login(username.value.trim(), password.value, code.value)
+    await session.login(username.value.trim(), password.value, withCode)
     await router.replace(session.me?.must_change_password ? "/change-password" : "/")
   } catch (e) {
     const err = e as ApiError
+    if (err.codeRequired) {
+      step.value = 2
+      code.value = ""
+      return
+    }
     if (err.status === 409) alreadyActive.value = true
     else if (err.status === 429) error.value = `Too many attempts. Try again in ${Math.max(1, Math.ceil(err.retryAfter / 60))} min.`
     else error.value = "Sign-in failed."
@@ -66,7 +79,7 @@ async function submit() {
       <template v-if="step === 1">
         <Field id="username" v-model="username" label="Username" autocomplete="username" autofocus />
         <Field id="password" v-model="password" label="Password" type="password" autocomplete="current-password" />
-        <Button type="submit">Continue</Button>
+        <Button type="submit" :loading="busy">Sign in</Button>
       </template>
       <template v-else>
         <p class="m-0 text-[13px] text-muted">

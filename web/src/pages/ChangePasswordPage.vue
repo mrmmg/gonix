@@ -17,6 +17,8 @@ const current = ref("")
 const next = ref("")
 const again = ref("")
 const code = ref("")
+// The code is asked for only when the account has two-factor on.
+const needCode = computed(() => session.me?.two_factor !== false)
 const busy = ref(false)
 const error = ref("")
 
@@ -24,7 +26,7 @@ const mismatch = computed(() => again.value !== "" && again.value !== next.value
 const tooShort = computed(() => next.value !== "" && next.value.length < 12)
 
 async function submit() {
-  if (busy.value || mismatch.value || tooShort.value || !current.value || !code.value || !next.value) return
+  if (busy.value || mismatch.value || tooShort.value || !current.value || (needCode.value && !code.value) || !next.value) return
   busy.value = true
   error.value = ""
   try {
@@ -32,7 +34,7 @@ async function submit() {
     await session.passwordChanged()
     await router.replace("/")
   } catch (e) {
-    error.value = e instanceof ApiError && e.status === 422 ? e.message : "The current password or the code is wrong."
+    error.value = e instanceof ApiError && e.status === 422 ? e.message : (needCode.value ? "The current password or the code is wrong." : "The current password is wrong.")
     code.value = ""
   } finally {
     busy.value = false
@@ -49,7 +51,7 @@ async function submit() {
       <Field id="current" v-model="current" label="Current password" type="password" autocomplete="current-password" />
       <Field id="new" v-model="next" label="New password" type="password" autocomplete="new-password" hint="At least 12 characters." :error="tooShort ? 'At least 12 characters.' : ''" />
       <Field id="again" v-model="again" label="Repeat the new password" type="password" autocomplete="new-password" :error="mismatch ? 'The passwords differ.' : ''" />
-      <CodeInput id="code" v-model="code" label="Authentication code" />
+      <CodeInput v-if="needCode" id="code" v-model="code" label="Authentication code" />
       <Button type="submit" :loading="busy">Change password</Button>
     </form>
   </AuthLayout>

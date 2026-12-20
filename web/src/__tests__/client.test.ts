@@ -33,6 +33,31 @@ describe("api client", () => {
     expect((init.headers as Record<string, string>)["Content-Type"]).toBe("application/json")
   })
 
+  it("leaves the code out of a password-only login", async () => {
+    const f = reply(200, {})
+    vi.stubGlobal("fetch", f)
+    await api.login("alice", "pw")
+    expect(JSON.parse((f.mock.calls[0][1] as RequestInit).body as string)).toEqual({ username: "alice", password: "pw" })
+  })
+
+  it("marks a login that needs a code from the authenticator app", async () => {
+    vi.stubGlobal("fetch", reply(401, { error: "Enter the code.", code_required: true }))
+    await expect(api.login("alice", "pw")).rejects.toMatchObject({ status: 401, codeRequired: true })
+    vi.stubGlobal("fetch", reply(401, { error: "Invalid username, password or code." }))
+    await expect(api.login("alice", "pw")).rejects.toMatchObject({ status: 401, codeRequired: false })
+  })
+
+  it("sends a code with the password change only when there is one", async () => {
+    const f = reply(200, { ok: true })
+    vi.stubGlobal("fetch", f)
+    await api.changePassword("old-password-1", "", "new-password-12")
+    expect(JSON.parse((f.mock.calls[0][1] as RequestInit).body as string)).toEqual({ current_password: "old-password-1", new_password: "new-password-12" })
+    const g = reply(200, { ok: true })
+    vi.stubGlobal("fetch", g)
+    await api.changePassword("old-password-1", "123456", "new-password-12")
+    expect(JSON.parse((g.mock.calls[0][1] as RequestInit).body as string)).toEqual({ current_password: "old-password-1", code: "123456", new_password: "new-password-12" })
+  })
+
   it("raises the unauthorized event on 401, but not for the login or me calls", async () => {
     const seen = vi.fn()
     const off = on("unauthorized", seen)

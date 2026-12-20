@@ -300,9 +300,10 @@ func newWebAddUserWizard(deps Deps) *wizardScreen {
 		{Key: "name", Label: "User name:", Kind: fieldText, Validate: webauth.ValidateUsername},
 		{Key: "role", Label: "Role:", Kind: fieldChoice, Options: []string{"viewer", "admin"}},
 		{Key: "password", Label: "Password (at least 12 characters):", Kind: fieldText, Sensitive: true, Validate: webauth.ValidatePassword},
+		{Key: "twofa", Label: "Turn on two-factor login (authenticator app)?", Kind: fieldBool},
 	}
 	return newWizard("Add web panel user", fields, func(v map[string]string) (screen, tea.Cmd) {
-		enr, err := webStore(deps).Add(v["name"], v["role"], v["password"])
+		enr, err := webStore(deps).Add(v["name"], v["role"], v["password"], v["twofa"] == "yes")
 		webAudit(deps, "web_user_added", v["name"]+" ("+v["role"]+")", err)
 		if err != nil {
 			return newResultScreen(deps, "Add web panel user", false, err.Error(), newWebUsersScreen(deps)), nil
@@ -312,11 +313,25 @@ func newWebAddUserWizard(deps Deps) *wizardScreen {
 }
 
 type webUserScreen struct {
-	deps Deps
-	name string
-	info webauth.Info
-	menu *simpleMenu
+	deps    Deps
+	name    string
+	info    webauth.Info
+	menu    *simpleMenu
+	actions []webUserAction
 }
+
+type webUserAction int
+
+const (
+	wuToggle webUserAction = iota
+	wuRole
+	wuPassword
+	wuTwoFactorOn
+	wuTwoFactorReset
+	wuTwoFactorOff
+	wuRecovery
+	wuRemove
+)
 
 func newWebUserScreen(deps Deps, name string) *webUserScreen {
 	s := &webUserScreen{deps: deps, name: name}
@@ -329,11 +344,21 @@ func newWebUserScreen(deps Deps, name string) *webUserScreen {
 	if s.info.Role == "admin" {
 		role = "Make viewer"
 	}
-	s.menu = newSimpleMenu([]menuItem{
-		{title: toggle}, {title: role}, {title: "Reset password"},
-		{title: "Reset two-factor", desc: "new QR code and recovery codes"},
-		{title: "New recovery codes"}, {title: "Remove account"},
-	})
+	items := []menuItem{{title: toggle}, {title: role}, {title: "Reset password"}}
+	s.actions = []webUserAction{wuToggle, wuRole, wuPassword}
+	if s.info.TwoFactor {
+		items = append(items,
+			menuItem{title: "Reset two-factor", desc: "new QR code and recovery codes"},
+			menuItem{title: "Turn off two-factor", desc: "the password alone signs in"},
+			menuItem{title: "New recovery codes"})
+		s.actions = append(s.actions, wuTwoFactorReset, wuTwoFactorOff, wuRecovery)
+	} else {
+		items = append(items, menuItem{title: "Turn on two-factor", desc: "authenticator app and recovery codes"})
+		s.actions = append(s.actions, wuTwoFactorOn)
+	}
+	items = append(items, menuItem{title: "Remove account"})
+	s.actions = append(s.actions, wuRemove)
+	s.menu = newSimpleMenu(items)
 	return s
 }
 
@@ -351,7 +376,9 @@ func (s *webUserScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 	case "esc", "q":
 		return s, navPop()
 	case "enter":
-		return s.dispatch(s.menu.Selected())
+		if i := s.menu.Selected(); i >= 0 && i < len(s.actions) {
+			return s.dispatch(s.actions[i])
+		}
 	}
 	return s, nil
 }
@@ -364,41 +391,52 @@ func (s *webUserScreen) done(title, action string, err error, okMsg string) (scr
 	return newResultScreen(s.deps, title, true, okMsg, newWebUserScreen(s.deps, s.name)), nil
 }
 
-func (s *webUserScreen) dispatch(choice int) (screen, tea.Cmd) {
+func (s *webUserScreen) dispatch(choice webUserAction) (screen, tea.Cmd) {
 	st := webStore(s.deps)
 	back := newWebUsersScreen(s.deps)
 	switch choice {
-	case 0:
+	case wuToggle:
 		err := st.SetEnabled(s.name, !s.info.Enabled)
 		return s.done("Account", "web_user_enabled_changed", err, "Done. A disabled account's sessions end at once.")
-	case 1:
+	case wuRole:
 		role := "admin"
 		if s.info.Role == "admin" {
 			role = "viewer"
 		}
 		return s.done("Role", "web_user_role_changed", st.SetRole(s.name, role), "The role is now "+role+".")
-	case 2:
+	case wuPassword:
 		fields := []wizardField{{Key: "password", Label: "New password (at least 12 characters):", Kind: fieldText, Sensitive: true, Validate: webauth.ValidatePassword}}
 		return newWizard("Reset password — "+s.name, fields, func(v map[string]string) (screen, tea.Cmd) {
 			return s.done("Reset password", "web_user_password_reset", st.ResetPassword(s.name, v["password"]), "The password was reset. The user must change it at the next login.")
 		}, func() (screen, tea.Cmd) { return s, nil }), nil
-	case 3:
+	case wuTwoFactorOn:
+		enr, err := st.ResetTwoFactor(s.name)
+		webAudit(s.deps, "web_user_2fa_enabled", s.name, err)
+		if err != nil {
+			return newResultScreen(s.deps, "Turn on two-factor", false, err.Error(), s), nil
+		}
+		return newViewerScreen("Two-factor on", enrollmentText("Two-factor login is on for "+s.name+".", enr), newWebUserScreen(s.deps, s.name)), nil
+	case wuTwoFactorOff:
+		return newConfirmScreen("Turn off two-factor", "Turn off two-factor for "+s.name+"? The password alone will sign in, and the recovery codes stop working.", func() (screen, tea.Cmd) {
+			return s.done("Turn off two-factor", "web_user_2fa_disabled", st.DisableTwoFactor(s.name), "Two-factor login is off. The password alone signs in.")
+		}, func() (screen, tea.Cmd) { return s, nil }), nil
+	case wuTwoFactorReset:
 		return newConfirmScreen("Reset two-factor", "Make a new secret for "+s.name+"? The old authenticator stops working.", func() (screen, tea.Cmd) {
 			enr, err := st.ResetTwoFactor(s.name)
 			webAudit(s.deps, "web_user_2fa_reset", s.name, err)
 			if err != nil {
 				return newResultScreen(s.deps, "Reset two-factor", false, err.Error(), s), nil
 			}
-			return newViewerScreen("Two-factor reset", enrollmentText("Two-factor reset for "+s.name+".", enr), s), nil
+			return newViewerScreen("Two-factor reset", enrollmentText("Two-factor reset for "+s.name+".", enr), newWebUserScreen(s.deps, s.name)), nil
 		}, func() (screen, tea.Cmd) { return s, nil }), nil
-	case 4:
+	case wuRecovery:
 		codes, err := st.NewRecovery(s.name)
 		webAudit(s.deps, "web_user_recovery_codes", s.name, err)
 		if err != nil {
 			return newResultScreen(s.deps, "Recovery codes", false, err.Error(), s), nil
 		}
 		return newViewerScreen("Recovery codes", "New recovery codes for "+s.name+" (the old ones no longer work; not shown again):\n\n  "+strings.Join(codes, "\n  "), s), nil
-	case 5:
+	case wuRemove:
 		return newConfirmScreen("Remove account", "Remove "+s.name+"? The account and its sessions are gone for good.", func() (screen, tea.Cmd) {
 			err := st.Remove(s.name)
 			webAudit(s.deps, "web_user_removed", s.name, err)

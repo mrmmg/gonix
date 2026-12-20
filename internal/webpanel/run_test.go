@@ -59,7 +59,7 @@ func startServer(t *testing.T, c config.WebConfig, dir string) (*Server, *Client
 
 func TestSocketModesAndControlLifecycle(t *testing.T) {
 	c, dir := sockCfg(t)
-	webauth.Open(c.Dir, false).Add("alice", webauth.RoleAdmin, pass)
+	webauth.Open(c.Dir, false).Add("alice", webauth.RoleAdmin, pass, true)
 	_, cl, stop := startServer(t, c, dir)
 
 	for _, p := range []string{strings.TrimPrefix(c.Listen, "unix:"), c.ControlSocket} {

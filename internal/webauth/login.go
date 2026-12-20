@@ -10,14 +10,25 @@ var ErrBadCredentials = errors.New("invalid username, password or code")
 // takes as long as a wrong password.
 var dummyHash, _ = HashPassword("not-a-real-password")
 
+// ErrCodeRequired means the username and password are right and the account
+// has two-factor on, but no code was sent. The panel then asks for one.
+var ErrCodeRequired = errors.New("a code from the authenticator app is required")
+
 // Session is what a successful login yields.
 type Session struct {
 	Info Info
 }
 
 // checkSecondFactor accepts a TOTP code (never reused) or a recovery code
-// (removed once used). It updates u in place; the caller saves.
+// (removed once used). It updates u in place; the caller saves. An account
+// with two-factor off needs no code.
 func (s *Store) checkSecondFactor(u *User, code string) error {
+	if u.TOTPSecret == "" {
+		return nil
+	}
+	if code == "" {
+		return ErrBadCredentials
+	}
 	if looksLikeRecoveryCode(code) {
 		rest, ok := UseRecoveryCode(u.RecoveryCodes, code)
 		if !ok {
@@ -42,9 +53,11 @@ func (s *Store) checkSecondFactor(u *User, code string) error {
 	return nil
 }
 
-// Authenticate checks username, password and a TOTP or recovery code. On
+// Authenticate checks username, password and, when the account has two-factor
+// on, a TOTP or recovery code. With the right password and no code it returns
+// ErrCodeRequired. On
 // success it records the used code (so it cannot be replayed) and the login
-// time. Every failure is ErrBadCredentials. A disabled user fails the same
+// time. Every other failure is ErrBadCredentials. A disabled user fails the same
 // way, after the same work.
 func (s *Store) Authenticate(username, password, code, ip string) (Session, error) {
 	var out Session
@@ -52,6 +65,9 @@ func (s *Store) Authenticate(username, password, code, ip string) (Session, erro
 		okPass := CheckPassword(password, u.PasswordHash)
 		if !okPass || !u.Enabled {
 			return ErrBadCredentials
+		}
+		if u.TOTPSecret != "" && code == "" {
+			return ErrCodeRequired
 		}
 		if err := s.checkSecondFactor(u, code); err != nil {
 			return err

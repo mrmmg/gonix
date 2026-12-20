@@ -66,6 +66,7 @@ components:
       - server_time
       - seconds_left
       - must_change_password
+      - two_factor
       properties:
         username:
           type: string
@@ -81,6 +82,8 @@ components:
         seconds_left:
           type: integer
         must_change_password:
+          type: boolean
+        two_factor:
           type: boolean
     Redirect:
       type: object
@@ -845,7 +848,7 @@ components:
 paths:
   /auth/login:
     post:
-      summary: Sign in (password and a code from the authenticator app)
+      summary: Sign in (password, plus a code from the authenticator app when the account has two-factor on)
       security: []
       requestBody:
         required: true
@@ -856,7 +859,6 @@ paths:
               required:
               - username
               - password
-              - code
               properties:
                 username:
                   type: string
@@ -872,7 +874,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Me'
         '401':
-          description: Invalid username, password or code.
+          description: Invalid username, password or code. When the password is right but the account needs a code and none was sent, the body has code_required true.
           content:
             application/json:
               schema:
@@ -918,7 +920,6 @@ paths:
               type: object
               required:
               - current_password
-              - code
               - new_password
               properties:
                 current_password:

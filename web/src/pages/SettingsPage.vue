@@ -44,12 +44,14 @@ const cur = ref("")
 const next = ref("")
 const again = ref("")
 const code = ref("")
+// The code is asked for only when the account has two-factor on.
+const needCode = computed(() => session.me?.two_factor !== false)
 const busy = ref(false)
 const pwError = ref("")
 const short = computed(() => next.value !== "" && next.value.length < 12)
 const differ = computed(() => again.value !== "" && again.value !== next.value)
 async function changePassword() {
-  if (busy.value || short.value || differ.value || !cur.value || !next.value || !code.value) return
+  if (busy.value || short.value || differ.value || !cur.value || !next.value || (needCode.value && !code.value)) return
   busy.value = true
   pwError.value = ""
   try {
@@ -58,7 +60,7 @@ async function changePassword() {
     notify.ok("Your password was changed.")
     cur.value = next.value = again.value = code.value = ""
   } catch (e) {
-    pwError.value = e instanceof ApiError && e.status === 422 ? e.message : "The current password or the code is wrong."
+    pwError.value = e instanceof ApiError && e.status === 422 ? e.message : (needCode.value ? "The current password or the code is wrong." : "The current password is wrong.")
     code.value = ""
   } finally { busy.value = false }
 }
@@ -111,7 +113,7 @@ const upd = computed(() => (settings.data.value?.update ?? { check: false, resta
       <Callout v-else kind="info">Accounts are managed from the terminal: <code class="font-mono">gonix web user ...</code></Callout>
 
       <Card title="Your password">
-        <p class="m-0 mb-4 text-[14px] text-text-body">Signed in as <strong>{{ session.me?.username }}</strong>. Changing it asks for your current password and a code.</p>
+        <p class="m-0 mb-4 text-[14px] text-text-body">Signed in as <strong>{{ session.me?.username }}</strong>. Changing it asks for your current password{{ needCode ? " and a code" : "" }}.</p>
         <Button variant="secondary" @click="pw = true">Change password</Button>
       </Card>
 
@@ -140,7 +142,7 @@ const upd = computed(() => (settings.data.value?.update ?? { check: false, resta
         <Field id="pw-cur" v-model="cur" label="Current password" type="password" autocomplete="current-password" />
         <Field id="pw-new" v-model="next" label="New password" type="password" autocomplete="new-password" hint="At least 12 characters." :error="short ? 'At least 12 characters.' : ''" />
         <Field id="pw-again" v-model="again" label="Repeat the new password" type="password" autocomplete="new-password" :error="differ ? 'The passwords differ.' : ''" />
-        <CodeInput id="pw-code" v-model="code" label="Authentication code" />
+        <CodeInput v-if="needCode" id="pw-code" v-model="code" label="Authentication code" />
       </form>
       <template #footer>
         <Button variant="secondary" @click="pw = false">Cancel</Button>
