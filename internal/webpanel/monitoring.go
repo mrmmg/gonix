@@ -24,6 +24,7 @@ func (s *Server) getMonitoring(w http.ResponseWriter, r *http.Request) {
 	if b == nil {
 		return
 	}
+	b.RefreshSettings()
 	st := b.Exporter.Status(r.Context())
 	m := b.Config.Monitoring
 	nz := func(v []string) []string {
@@ -141,6 +142,7 @@ func (s *Server) monitoringSettings(ctx context.Context, svc *app.Services, body
 	if err != nil || ttl < 0 {
 		return "", bad("Use a duration such as 30s or 1m for the cache time.")
 	}
+	svc.RefreshSettings()
 	n := svc.Config.Monitoring
 	n.Listen, n.Hosts, n.ExcludeHosts, n.Collectors, n.CacheTTL = in.Listen, in.Hosts, in.ExcludeHosts, in.Collectors, ttl
 	n.StubStatus.Enabled = in.StubStatus.Enabled

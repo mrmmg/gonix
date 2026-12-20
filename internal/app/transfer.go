@@ -1,6 +1,7 @@
 package app
 
 import (
+	"os"
 	"sync"
 
 	"github.com/mrmmg/gonix/internal/accesslist"
@@ -32,9 +33,31 @@ var updateMu sync.RWMutex
 
 // UpdateSettings returns the update options.
 func (s *Services) UpdateSettings() config.UpdateConfig {
+	s.RefreshSettings()
 	updateMu.RLock()
 	defer updateMu.RUnlock()
 	return s.Config.Update
+}
+
+// RefreshSettings re-reads the sections a long-running process (the web
+// panel) shows and the CLI or TUI can change behind its back: update and
+// monitoring. The file is the source of truth; a read error keeps what is
+// in memory.
+func (s *Services) RefreshSettings() {
+	if s.ConfigPath == "" {
+		return
+	}
+	if _, err := os.Stat(s.ConfigPath); err != nil {
+		return
+	}
+	c, err := config.Load(s.ConfigPath)
+	if err != nil {
+		return
+	}
+	updateMu.Lock()
+	defer updateMu.Unlock()
+	s.Config.Update = c.Update
+	s.Config.Monitoring = c.Monitoring
 }
 
 // SaveUpdateSettings writes the update options to the configuration file
