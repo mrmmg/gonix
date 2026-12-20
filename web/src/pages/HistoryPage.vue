@@ -26,7 +26,7 @@ const lineClass = (l: string) => (l.startsWith("+") && !l.startsWith("+++") ? "t
       <div v-else-if="data" class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-6">
         <Table :rows="data.commits.map((c) => ({ ...c, id: c.hash }))" :columns="[{ key: 'time', label: 'When' }, { key: 'message', label: 'Change' }]" empty="No changes yet.">
           <template #time="{ row }">{{ when(row.time) }}</template>
-          <template #message="{ row }"><a :href="'#' + row.hash" class="text-accent no-underline" @click.prevent="show(row.hash)">{{ row.message }}</a></template>
+          <template #message="{ row }"><a :href="'#' + row.hash" class="text-accent-dark no-underline" @click.prevent="show(row.hash)">{{ row.message }}</a></template>
         </Table>
         <pre v-if="diff" class="m-0 max-h-[70vh] overflow-auto rounded-card border border-border bg-surface p-4 font-mono text-[12px] leading-relaxed" :aria-label="'Change ' + diff.hash"><template v-for="(l, i) in diff.text.split('\n')" :key="i"><span :class="lineClass(l)">{{ l }}</span>{{ "\n" }}</template></pre>
         <p v-else class="m-0 self-start rounded-card border border-border bg-surface px-6 py-10 text-center text-muted">Pick a change to see what it did.</p>

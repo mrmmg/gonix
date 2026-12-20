@@ -6,12 +6,15 @@
 @font-face { font-family: "Inter"; font-weight: 700; font-style: normal; font-display: swap; src: url("@fontsource/inter/files/inter-latin-700-normal.woff2") format("woff2"); }
 
 /* Tokens from .claude/references/web-design.md. Components use these names
-   only (bg-accent, text-muted, border-border ...), never a hex value, so a
-   dark mode later means redefining the variables. */
+   only (bg-accent, text-muted, border-border ...), never a hex value: dark
+   mode below only redefines the variables. */
 @theme {
   --color-accent: #4F46E5;
   --color-accent-dark: #4338CA;
   --color-accent-soft: #EEF2FF;
+  --color-accent-hover: #4338CA; /* primary button hover */
+  --color-on-accent: #FFFFFF;    /* text and knobs on an accent or danger fill */
+  --color-scrim: rgb(15 23 42 / 0.6);
   --color-text: #111827;
   --color-text-body: #374151;
   --color-muted: #6B7280;
@@ -37,6 +40,40 @@
   --font-mono: ui-monospace, "DejaVu Sans Mono", monospace;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04);
   --shadow-modal: 0 8px 24px rgb(0 0 0 / 0.08);
+}
+
+/* Dark mode: <html data-theme="dark">, set by public/theme.js before the
+   first paint and by the switch in the header (lib/theme.ts). Same names,
+   so no component knows about it. accent-dark is the "accent as text"
+   token, so here it is the light one. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-accent: #4F46E5;
+  --color-accent-dark: #A5B4FC;
+  --color-accent-soft: #23264A;
+  --color-accent-hover: #4338CA;
+  --color-on-accent: #FFFFFF;
+  --color-text: #F3F4F6;
+  --color-text-body: #D1D5DB;
+  --color-muted: #9CA3AF;
+  --color-faint: #848C9A;
+  --color-border: #2A2F3A;
+  --color-border-input: #3A4150;
+  --color-divider: #222732;
+  --color-page: #0F1218;
+  --color-surface: #171B23;
+  --color-surface-alt: #1D222B;
+  --color-code-bg: #0B0D12;
+  --color-ok-bg: #0F2E1D;   --color-ok: #86EFAC;   --color-ok-border: #166534;
+  --color-warn-bg: #33240A; --color-warn: #FCD34D; --color-warn-border: #92400E;
+  --color-bad-bg: #3A1515;  --color-bad: #FCA5A5;  --color-bad-border: #991B1B;
+  --color-info-bg: #142449; --color-info: #93C5FD; --color-info-border: #1E40AF;
+  --color-neutral-bg: #252A34; --color-neutral: #D1D5DB;
+  --color-danger: #DC2626;
+  --color-danger-dark: #F87171;
+  --color-scrim: rgb(0 0 0 / 0.7);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-modal: 0 8px 24px rgb(0 0 0 / 0.5);
 }
 
 html, body, #app { height: 100%; }

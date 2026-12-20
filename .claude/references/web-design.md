@@ -49,7 +49,7 @@ Neutral grey + one accent (indigo). Status colours are used only for meaning.
 | `text` | `#111827` | headings, values |
 | `text-body` | `#374151` | body, secondary button text |
 | `muted` | `#6B7280` | subtitles, labels, inactive nav, icons |
-| `faint` | `#9CA3AF` | placeholders, chevrons, group labels |
+| `faint` | `#9CA3AF` | placeholders, chevrons, icons (not readable text) |
 | `border` | `#E5E7EB` | card and sidebar borders |
 | `border-input` | `#D1D5DB` | inputs, secondary buttons, toggle off |
 | `divider` | `#F0F1F4` | row separators |
@@ -171,8 +171,23 @@ Added in phase 7 (as built): 23 Login, Login error, Panel closed, Session ended,
 22 Lab off, no lab yet, running · 24 States: empty, loading, error, viewer (buttons that change something are disabled).
 The original 19, 20, 21 and 22 frames are kept as the first proposal.
 
+## Dark mode (as built, not in the design file)
+A sun/moon button in the header (and on the sign-in card) switches light and dark. The choice is saved in
+`localStorage` (`gonix-theme`); with nothing saved the system setting is followed live. `public/theme.js` sets
+`<html data-theme>` before the first paint (a file, not inline, because the CSP allows only 'self'); `lib/theme.ts`
+does the same at runtime. Dark only redefines the tokens in `theme.css` under `:root[data-theme="dark"]`, so
+components never know which theme is on. Rules that keep both readable:
+- `accent-dark` means "accent used as text" (nav, tabs, links): `#4338CA` light, `#A5B4FC` dark. Use it, not `accent`, for text.
+- `on-accent` is the text and knob colour on an accent or danger fill; `accent-hover` is the primary button hover; `scrim` is the modal backdrop.
+- `faint` is for placeholders, icons and disabled items only. Readable text (even a "-" placeholder) uses `muted`.
+- Never write a hex value or `text-white`/`bg-white` in a component.
+Dark palette: page `#0F1218`, surface `#171B23`, surface-alt `#1D222B`, border `#2A2F3A`, text `#F3F4F6`, body `#D1D5DB`,
+muted `#9CA3AF`; status pairs are dark backgrounds with light text (ok `#0F2E1D`/`#86EFAC`, warn `#33240A`/`#FCD34D`,
+bad `#3A1515`/`#FCA5A5`, info `#142449`/`#93C5FD`). Every text was checked at WCAG AA (4.5:1) on all pages, dialogs
+and toasts in both themes.
+
 ## Not designed yet
-Dark mode, mobile/tablet layout, toasts, the
+Mobile/tablet layout, toasts, the
 "Set up stream support" and "Real IP custom proxy" sub-forms, Settings > instances, a live-logs streaming state.
 
 ## Regenerating the screens

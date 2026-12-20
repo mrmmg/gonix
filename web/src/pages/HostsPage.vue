@@ -53,13 +53,13 @@ const rows = computed(() =>
     <PageState :loading="loading" :error="error" :empty="!rows.length" empty-text="No hosts match." @retry="reload">
       <Table :rows="rows" :columns="[{ key: 'name', label: 'Host' }, { key: 'mode', label: 'Type' }, { key: 'ssl', label: 'HTTPS' }, { key: 'enabled', label: 'State' }]">
         <template #name="{ row }">
-          <a :href="`/hosts/${row.name}`" class="font-semibold text-accent no-underline" @click.prevent="router.push(`/hosts/${row.name}`)">{{ row.name }}</a>
+          <a :href="`/hosts/${row.name}`" class="font-semibold text-accent-dark no-underline" @click.prevent="router.push(`/hosts/${row.name}`)">{{ row.name }}</a>
           <Badge v-if="!row.managed" kind="neutral" class="ml-2">Not managed</Badge>
           <Badge v-else-if="row.adopted" kind="info" class="ml-2">Adopted</Badge>
         </template>
         <template #ssl="{ row }"><Badge :kind="row.ssl ? 'ok' : 'neutral'">{{ row.ssl ? "HTTPS" : "HTTP" }}</Badge></template>
         <template #enabled="{ row }">
-          <span v-if="!row.managed" class="text-faint">-</span>
+          <span v-if="!row.managed" class="text-muted">-</span>
           <span v-else :title="session.canWrite ? undefined : 'Viewers cannot change settings'" class="inline-flex">
             <Toggle :model-value="shown.get(row.id) ?? row.enabled" :label="(row.enabled ? 'Disable ' : 'Enable ') + row.name"
               hide-label :disabled="!session.canWrite || busy.has(row.id)" @update:model-value="toggle(row.name, row.id, $event)" />

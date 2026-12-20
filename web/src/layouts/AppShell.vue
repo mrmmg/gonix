@@ -7,6 +7,7 @@ import Badge from "@/components/Badge.vue"
 import Button from "@/components/Button.vue"
 import ExpiryBanner from "@/components/ExpiryBanner.vue"
 import SessionTimer from "@/components/SessionTimer.vue"
+import ThemeToggle from "@/components/ThemeToggle.vue"
 import * as icons from "@/lib/icons"
 import { useSession } from "@/stores/session"
 
@@ -54,7 +55,7 @@ async function signOut() {
       </div>
       <nav class="flex flex-col gap-5 px-3 pb-6">
         <div v-for="g in groups" :key="g.title">
-          <p class="m-0 px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-faint">{{ g.title }}</p>
+          <p class="m-0 px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">{{ g.title }}</p>
           <template v-for="i in g.items" :key="i.name">
             <RouterLink v-if="i.to" :to="i.to"
               class="flex h-[34px] items-center gap-2.5 rounded-input px-3 text-[14px] no-underline"
@@ -74,6 +75,7 @@ async function signOut() {
         <SessionTimer />
         <Badge :kind="session.isAdmin ? 'info' : 'neutral'">{{ roleLabel }}</Badge>
         <span class="flex items-center gap-1.5 text-[13px] font-semibold text-text"><icons.IconUser class="size-4 text-muted" aria-hidden="true" />{{ session.me?.username }}</span>
+        <ThemeToggle />
         <Button variant="secondary" size="sm" @click="signOut"><template #icon><icons.IconLogout class="size-4" aria-hidden="true" /></template>Log out</Button>
       </header>
       <div class="px-10 pt-4"><ExpiryBanner /></div>

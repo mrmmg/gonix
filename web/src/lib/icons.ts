@@ -56,3 +56,7 @@ export { default as IconAdmin } from "~icons/tabler/shield-check"
 // Password field
 export { default as IconEye } from "~icons/tabler/eye"
 export { default as IconEyeOff } from "~icons/tabler/eye-off"
+
+// Theme switch
+export { default as IconSun } from "~icons/tabler/sun"
+export { default as IconMoon } from "~icons/tabler/moon"

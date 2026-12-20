@@ -10,7 +10,7 @@ defineProps<{ steps: string[]; current: number }>()
     <template v-for="(s, i) in steps" :key="s">
       <li class="flex items-center gap-2 text-[13px]" :aria-current="i === current ? 'step' : undefined">
         <span class="flex size-[22px] items-center justify-center rounded-full text-xs font-bold"
-          :class="i <= current ? 'bg-accent text-white' : 'bg-neutral-bg text-muted'">
+          :class="i <= current ? 'bg-accent text-on-accent' : 'bg-neutral-bg text-neutral'">
           <IconCheck v-if="i < current" class="size-3.5" /><template v-else>{{ i + 1 }}</template>
         </span>
         <span :class="i === current ? 'font-semibold text-text' : 'text-muted'">{{ s }}</span>

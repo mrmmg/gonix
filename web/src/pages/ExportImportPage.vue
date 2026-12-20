@@ -66,7 +66,7 @@ const apply = () => run(async () => {
         </p>
         <span :title="session.isAdmin ? undefined : 'Only administrators can export'" class="inline-flex">
           <a v-if="session.isAdmin" href="/api/v1/export" download
-            class="inline-flex h-10 items-center rounded-input bg-accent px-4 text-[14px] font-semibold text-white no-underline hover:bg-accent-dark">Download export</a>
+            class="inline-flex h-10 items-center rounded-input bg-accent px-4 text-[14px] font-semibold text-on-accent no-underline hover:bg-accent-hover">Download export</a>
           <Button v-else disabled>Download export</Button>
         </span>
       </Card>

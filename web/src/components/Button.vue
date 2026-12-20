@@ -14,9 +14,9 @@ const classes = computed(() => [
   "disabled:cursor-not-allowed disabled:opacity-50",
   props.size === "md" ? "h-10 px-4 text-[14px]" : "h-8 px-3 text-[13px]",
   {
-    primary: "border-accent bg-accent text-white hover:bg-accent-dark",
+    primary: "border-accent bg-accent text-on-accent hover:bg-accent-hover",
     secondary: "border-border-input bg-surface text-text-body hover:bg-surface-alt",
-    danger: "border-danger bg-danger text-white hover:bg-danger-dark",
+    danger: "border-danger bg-danger text-on-accent hover:brightness-90",
     "danger-outline": "border-bad-border bg-surface text-danger-dark hover:bg-bad-bg",
     ghost: "border-transparent bg-transparent text-muted hover:bg-neutral-bg",
   }[props.variant],

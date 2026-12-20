@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import logo from "@/assets/logo.png"
+import ThemeToggle from "@/components/ThemeToggle.vue"
 </script>
 
 <template>
@@ -8,6 +9,7 @@ import logo from "@/assets/logo.png"
       <div class="mb-6 flex items-center gap-2.5">
         <img :src="logo" alt="" class="size-10" aria-hidden="true" />
         <span class="text-lg font-bold text-text">GoNix</span>
+        <ThemeToggle class="ml-auto" />
       </div>
       <slot />
     </div>

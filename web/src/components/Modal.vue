@@ -22,7 +22,7 @@ const onBackdrop = (e: MouseEvent) => { if (e.target === el.value) open.value = 
 </script>
 
 <template>
-  <dialog ref="el" :aria-label="props.title" class="m-auto max-h-[90vh] max-w-[calc(100vw-2rem)] overflow-visible rounded-modal border-0 bg-surface p-0 text-text-body shadow-modal backdrop:bg-[#0F172A]/60"
+  <dialog ref="el" :aria-label="props.title" class="m-auto max-h-[90vh] max-w-[calc(100vw-2rem)] overflow-visible rounded-modal border-0 bg-surface p-0 text-text-body shadow-modal backdrop:bg-scrim"
     :style="{ width: width ?? '30rem' }" @close="open = false" @click="onBackdrop">
     <div v-if="open" class="flex max-h-[90vh] flex-col">
       <header class="flex items-center justify-between px-6 pt-5 pb-3">

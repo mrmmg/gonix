@@ -87,7 +87,7 @@ async function attempt(withCode: string) {
         </p>
         <CodeInput id="code" v-model="code" :label="recovery ? 'Recovery code' : 'Authentication code'" :recovery="recovery" @complete="submit" />
         <Button type="submit" :loading="busy">Sign in</Button>
-        <button type="button" class="cursor-pointer border-0 bg-transparent p-0 text-left text-[13px] font-semibold text-accent" @click="recovery = !recovery; code = ''">
+        <button type="button" class="cursor-pointer border-0 bg-transparent p-0 text-left text-[13px] font-semibold text-accent-dark" @click="recovery = !recovery; code = ''">
           {{ recovery ? "Use an authenticator code" : "Use a recovery code" }}
         </button>
         <button type="button" class="cursor-pointer border-0 bg-transparent p-0 text-left text-[13px] text-muted" @click="step = 1; code = ''">Back</button>
