@@ -27,6 +27,10 @@ auth_basic_user_file /etc/gonix/accesslists/<name>.htpasswd;
 
 Use it from the CLI with `host add/set --access-list NAME`, or manage lists and users in the TUI.
 
+Deleting an access list that a host still uses is allowed, but the host keeps pointing at the missing file and
+Nginx refuses every visitor with `403` until you give the host another list (or none). The web panel names those
+hosts before you confirm.
+
 ### Why is there a "worker group" thing?
 
 Nginx **worker** processes, not the root master, read these files on every request. If they cannot read

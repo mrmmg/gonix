@@ -43,6 +43,14 @@ function start(a: Act, list = "", u = "") {
   dialog.value = true
 }
 const enc = encodeURIComponent
+// Deleting a list does not change the hosts that use it: they keep pointing
+// at the missing file and nginx refuses every visitor (403) until they change.
+const deleteWarning = computed(() => {
+  const used = rows.value.find((r) => r.name === managed.value)?.used_by ?? []
+  return used.length
+    ? `${managed.value} is used by ${used.join(", ")}. Those hosts will refuse every visitor until you pick another access list for them. Delete it anyway?`
+    : `Delete the access list ${managed.value}?`
+})
 const call = computed(() => {
   const base = `/access-lists/${enc(managed.value)}`
   switch (act.value) {
@@ -50,7 +58,7 @@ const call = computed(() => {
     case "add": return { method: "POST" as const, path: base + "/users", body: { username: f.value.username, password: f.value.password }, title: `Add a user to ${managed.value}`, preview: false }
     case "passwd": return { method: "PUT" as const, path: `${base}/users/${enc(user.value)}`, body: { password: f.value.password }, title: `New password for ${user.value}`, preview: false }
     case "remove": return { method: "DELETE" as const, path: `${base}/users/${enc(user.value)}`, body: undefined, title: `Remove ${user.value}`, preview: false, confirm: `Remove ${user.value} from ${managed.value}? They can no longer sign in to hosts that use this list.`, destructive: true, label: "Remove" }
-    default: return { method: "DELETE" as const, path: base, body: undefined, title: `Delete ${managed.value}`, preview: true, confirm: `Delete the access list ${managed.value}? A host that still uses it blocks this.`, destructive: true, label: "Delete" }
+    default: return { method: "DELETE" as const, path: base, body: undefined, title: `Delete ${managed.value}`, preview: true, confirm: deleteWarning.value, destructive: true, label: "Delete" }
   }
 })
 async function done(m: string) {
