@@ -73,6 +73,11 @@ func (s *Server) systemRoutes() []writeRoute {
 	return []writeRoute{
 		{"POST " + api + "/import", "", importArchive},
 		{"PATCH " + api + "/settings", "", settingsSave},
+		{"POST " + api + "/nginx/start", "", s.nginxAction("start")},
+		{"POST " + api + "/nginx/stop", "", s.nginxAction("stop")},
+		{"POST " + api + "/nginx/restart", "", s.nginxAction("restart")},
+		{"POST " + api + "/nginx/reload", "", s.nginxAction("reload")},
+		{"POST " + api + "/nginx/test", "", s.nginxAction("test")},
 		{"POST " + api + "/lab", "", s.labSetup},
 		{"DELETE " + api + "/lab", "", s.labRemove},
 		{"POST " + api + "/lab/start", "", s.labPower(true)},

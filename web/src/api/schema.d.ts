@@ -237,6 +237,12 @@ export type MonitoringSettings = {
 }
 
 export type NginxStatus = {
+  master_pid?: number
+  workers?: number
+  processes?: number
+  memory_bytes?: number
+  uptime_seconds?: number
+  ports?: number[]
   running: boolean
   enabled_at_boot: boolean
   version: string

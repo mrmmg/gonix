@@ -318,10 +318,12 @@ func (s *Server) getNginx(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	bi := b.Manager.Renderer.Build
-	writeJSON(w, http.StatusOK, map[string]any{
+	out := map[string]any{
 		"running": st.Active, "enabled_at_boot": st.Enabled,
 		"version": fmt.Sprintf("%d.%d.%d", bi.Major, bi.Minor, bi.Patch), "http3": bi.SupportsHTTP3(),
-	})
+	}
+	nginxProcesses(out)
+	writeJSON(w, http.StatusOK, out)
 }
 
 // getSettings shows the settings that explain how GoNix is set up. The web

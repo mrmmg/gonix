@@ -580,6 +580,20 @@ components:
       - version
       - http3
       properties:
+        master_pid:
+          type: integer
+        workers:
+          type: integer
+        processes:
+          type: integer
+        memory_bytes:
+          type: integer
+        uptime_seconds:
+          type: integer
+        ports:
+          type: array
+          items:
+            type: integer
         running:
           type: boolean
         enabled_at_boot:
@@ -1680,6 +1694,66 @@ paths:
                       type: boolean
                     listen:
                       type: string
+  /nginx/start:
+    post:
+      summary: Start nginx
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+  /nginx/stop:
+    post:
+      summary: Stop nginx
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+  /nginx/restart:
+    post:
+      summary: Restart nginx (refused when nginx -t fails)
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+  /nginx/reload:
+    post:
+      summary: Reload nginx (refused when nginx -t fails)
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+  /nginx/test:
+    post:
+      summary: Run nginx -t
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
   /logs/stream:
     get:
       summary: New log lines as Server-Sent Events (ends with the session)
