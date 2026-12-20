@@ -8,7 +8,10 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"os/exec"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -33,6 +36,7 @@ func (s *Server) controlHandler() http.Handler {
 	mux.HandleFunc("POST /close", func(w http.ResponseWriter, r *http.Request) {
 		s.Close("closed from the terminal")
 		writeJSON(w, 200, map[string]any{"ok": true})
+		s.stop()
 	})
 	mux.HandleFunc("POST /kill", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -43,7 +47,7 @@ func (s *Server) controlHandler() http.Handler {
 	})
 	mux.HandleFunc("POST /stop", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true})
-		s.shutOnce.Do(func() { close(s.shutdownCh) })
+		s.stop()
 	})
 	return mux
 }
@@ -112,5 +116,47 @@ func (c *Client) Kill(user string) (bool, error) {
 	return out.OK, err
 }
 func (c *Client) Stop() error { return c.do("POST", "/stop", nil, nil) }
+
+// OpenOrStart opens a login window, first starting `gonix web serve` in the
+// background when no server is running. The server exits when the window
+// ends or is closed, so every open after that starts a new one.
+func (c *Client) OpenOrStart(cfgPath string, d time.Duration) (OpenResult, error) {
+	res, err := c.Open(d)
+	if !errors.Is(err, ErrNotRunning) {
+		return res, err
+	}
+	if err := StartServer(cfgPath, c); err != nil {
+		return res, err
+	}
+	return c.Open(d)
+}
+
+// StartServer runs `gonix web serve` detached from the terminal (its own
+// session, so neither Ctrl+C nor a closed SSH connection stops it) and waits
+// until its control socket answers.
+func StartServer(cfgPath string, c *Client) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	args := []string{}
+	if cfgPath != "" {
+		args = append(args, "--config", cfgPath)
+	}
+	args = append(args, "web", "serve")
+	cmd := exec.Command(exe, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("starting the panel server: %w", err)
+	}
+	go cmd.Wait()
+	for i := 0; i < 50; i++ {
+		time.Sleep(100 * time.Millisecond)
+		if _, err := c.Status(); err == nil {
+			return nil
+		}
+	}
+	return fmt.Errorf("the panel server did not start; run 'gonix web serve' to see why")
+}
 
 var _ = fmt.Sprint

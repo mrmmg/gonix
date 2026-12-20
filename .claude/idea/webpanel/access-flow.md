@@ -73,7 +73,7 @@ Off by default because it makes every login need terminal access.
 
 ### 4. Log in
 
-1. Browser opens the URL. If the window is closed, it sees the "panel closed" page and nothing else.
+1. Browser opens the URL. If the window is closed, no server is running behind nginx, so the browser gets a gateway error and nothing else.
 2. Admin enters username, password, then the TOTP code (or a recovery code).
 3. If that user already has a live session: login is rejected with "Session already active" (decision 23).
 4. On success the server sets the session cookie. The UI shows the remaining time in the top bar.

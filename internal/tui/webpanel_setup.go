@@ -81,11 +81,11 @@ func newWebSetupWizard(deps Deps) *wizardScreen {
 		deps.Config.Web = w
 		msg := "The web panel is enabled for " + w.Hostname + ". It is closed until you open it."
 		if v["open"] == "yes" {
-			res, oerr := webClient(deps).Open(w.Window)
+			res, oerr := webClient(deps).OpenOrStart(deps.ConfigPath, w.Window)
 			webAudit(deps, "web_panel_opened", w.Hostname, oerr)
 			switch {
 			case oerr != nil:
-				msg += "\nCould not open it now: " + oerr.Error() + "\nStart the server (sudo gonix web service install, or: gonix web serve), then open it."
+				msg += "\nCould not open it now: " + oerr.Error() + "\nOpen it later with: sudo gonix web open"
 			default:
 				msg += "\nOpen until " + res.Until.Format("15:04:05") + ": " + w.PanelURL()
 				if res.Token != "" {

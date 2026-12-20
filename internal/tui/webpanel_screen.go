@@ -120,7 +120,7 @@ func (s *webPanelScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 		case wpSetup:
 			return s, navPush(newWebSetupWizard(s.deps))
 		case wpOpen:
-			res, err := webClient(s.deps).Open(s.deps.Config.Web.Window)
+			res, err := webClient(s.deps).OpenOrStart(s.deps.ConfigPath, s.deps.Config.Web.Window)
 			webAudit(s.deps, "web_panel_opened", s.deps.Config.Web.Hostname, err)
 			if err != nil {
 				return newResultScreen(s.deps, "Open the login window", false, err.Error(), newWebPanelScreen(s.deps)), nil
@@ -136,7 +136,7 @@ func (s *webPanelScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 			if err != nil {
 				return newResultScreen(s.deps, "Close the panel", false, err.Error(), newWebPanelScreen(s.deps)), nil
 			}
-			return newResultScreen(s.deps, "Close the panel", true, "The panel is closed and every session ended.", newWebPanelScreen(s.deps)), nil
+			return newResultScreen(s.deps, "Close the panel", true, "The panel is closed, every session ended and the server stopped.", newWebPanelScreen(s.deps)), nil
 		case wpSessions:
 			return s, navPush(newWebSessionsScreen(s.deps))
 		}

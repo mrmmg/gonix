@@ -105,9 +105,12 @@ func defaultAllow() []netip.Prefix {
 // SetClock replaces the clock (tests).
 func (s *Server) SetClock(now func() time.Time) { s.now = now }
 
-// Shutdown returns a channel that closes when the control socket asks the
-// server to exit.
+// Shutdown returns a channel that closes when the server should exit: the
+// control socket asked it to stop or close, or the login window ended.
 func (s *Server) Shutdown() <-chan struct{} { return s.shutdownCh }
+
+// stop makes Run return. Nothing listens outside a login window.
+func (s *Server) stop() { s.shutOnce.Do(func() { close(s.shutdownCh) }) }
 
 func (s *Server) auditEvent(ctx context.Context, action, target string, res audit.Result, err error) {
 	if s.log == nil {
@@ -220,6 +223,7 @@ func (s *Server) Tick() {
 	s.mu.Unlock()
 	if over {
 		s.Close("the window ended")
+		s.stop()
 		return
 	}
 	for _, ss := range s.sess.sweep(now) {

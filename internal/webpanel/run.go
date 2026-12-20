@@ -75,14 +75,15 @@ loop:
 		}
 	}
 	s.Close("the server stopped")
+	// Close the listeners first: a Unix listener removes its socket file as
+	// it closes, so a server started right after this one (web close, then
+	// web open) never has its fresh socket removed by this one's cleanup.
+	ln.Close()
+	ctl.Close()
 	sc, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(sc)
 	_ = ctlSrv.Shutdown(sc)
-	if network == "unix" {
-		os.Remove(addr)
-	}
-	os.Remove(s.cfg.ControlSocket)
 	return runErr
 }
 

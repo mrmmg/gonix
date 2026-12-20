@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"os/signal"
 	"syscall"
 	"time"
@@ -32,7 +31,7 @@ func init() {
 		command{path: "web disable", write: true, summary: "Close the panel and turn it off; accounts are kept", run: webDisable},
 		command{path: "web serve", args: "[--dev]", summary: "Run the panel server in the foreground (started by 'web open')", run: webServe},
 		command{path: "web open", write: true, args: "[--for 15m]", summary: "Accept logins for a window (max 60m) and print the URL", run: webOpen},
-		command{path: "web close", write: true, summary: "Stop accepting logins and end every session", run: webClose},
+		command{path: "web close", write: true, summary: "End every session and stop the panel server", run: webClose},
 		command{path: "web service", write: true, args: "install|restart|uninstall|status",
 			summary: "Run the panel server as the systemd unit gonix-web (starts at boot, restarted by 'gonix update')", run: webService},
 		command{path: "web status", summary: "State, window end and live sessions", run: webStatus},
@@ -247,14 +246,7 @@ func webOpen(e *env, args []string) error {
 		e.plan.RecordNote("open the web panel for logins")
 		return e.done("")
 	}
-	c := e.client(cfg)
-	res, err := c.Open(d)
-	if errors.Is(err, webpanel.ErrNotRunning) {
-		if err := startServer(e, cfg); err != nil {
-			return err
-		}
-		res, err = c.Open(d)
-	}
+	res, err := e.client(cfg).OpenOrStart(e.cfgPath, d)
 	if err != nil {
 		return err
 	}
@@ -268,35 +260,6 @@ func webOpen(e *env, args []string) error {
 	fmt.Fprintf(e.out, "Panel is open until %s (%d minutes).\nURL:  %s\nClose early with: gonix web close\n",
 		res.Until.Local().Format("15:04"), int(time.Until(res.Until).Round(time.Minute).Minutes()), url)
 	return nil
-}
-
-// startServer runs `gonix web serve` in the background, detached from this
-// terminal, and waits for the control socket to answer.
-func startServer(e *env, cfg *config.Config) error {
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	args := []string{}
-	if e.cfgPath != "" {
-		args = append(args, "--config", e.cfgPath)
-	}
-	args = append(args, "web", "serve")
-	cmd := exec.Command(exe, args...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("starting the panel server: %w", err)
-	}
-	go cmd.Wait()
-	c := e.client(cfg)
-	for i := 0; i < 50; i++ {
-		time.Sleep(100 * time.Millisecond)
-		if _, err := c.Status(); err == nil {
-			return nil
-		}
-	}
-	return fmt.Errorf("the panel server did not start; run 'gonix web serve' to see why")
 }
 
 func webClose(e *env, args []string) error {
@@ -317,7 +280,7 @@ func webClose(e *env, args []string) error {
 		}
 		return err
 	}
-	return e.done("Panel closed; every session ended.")
+	return e.done("Panel closed; every session ended and the server stopped.")
 }
 
 func webStatus(e *env, args []string) error {

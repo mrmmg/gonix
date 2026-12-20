@@ -100,22 +100,17 @@ func TestSocketModesAndControlLifecycle(t *testing.T) {
 	if code := get(); code != 200 {
 		t.Fatalf("open: %d", code)
 	}
-	if err := cl.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if code := get(); code != 503 {
-		t.Fatalf("after close: %d", code)
-	}
 	if ok, _ := cl.Kill("nobody"); ok {
 		t.Fatal("kill of a missing session must say so")
 	}
 
-	if err := cl.Stop(); err != nil {
+	// close ends the window and stops the server: nothing listens any more
+	if err := cl.Close(); err != nil {
 		t.Fatal(err)
 	}
 	stop()
 	if _, err := cl.Status(); err != ErrNotRunning {
-		t.Fatalf("after stop: %v", err)
+		t.Fatalf("after close: %v", err)
 	}
 	for _, p := range []string{strings.TrimPrefix(c.Listen, "unix:"), c.ControlSocket} {
 		if _, err := os.Stat(p); !os.IsNotExist(err) {

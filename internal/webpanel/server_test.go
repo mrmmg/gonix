@@ -702,3 +702,34 @@ func TestLoginWithoutTwoFactor(t *testing.T) {
 		t.Fatalf("me = %v", me)
 	}
 }
+
+func isClosed(ch <-chan struct{}) bool {
+	select {
+	case <-ch:
+		return true
+	default:
+		return false
+	}
+}
+
+func TestServerStopsWhenTheWindowEnds(t *testing.T) {
+	e := newEnv(t, func(c *config.WebConfig) { c.Window = 5 * time.Minute })
+	e.s.Tick()
+	if isClosed(e.s.Shutdown()) {
+		t.Fatal("stopped while the window was open")
+	}
+	e.clk.add(6 * time.Minute)
+	e.s.Tick()
+	if !isClosed(e.s.Shutdown()) {
+		t.Fatal("the server kept running after the window ended")
+	}
+}
+
+func TestControlCloseStopsTheServer(t *testing.T) {
+	e := newEnv(t, nil)
+	w := httptest.NewRecorder()
+	e.s.controlHandler().ServeHTTP(w, httptest.NewRequest("POST", "/close", nil))
+	if w.Code != 200 || !isClosed(e.s.Shutdown()) {
+		t.Fatalf("close: %d, stopped=%v", w.Code, isClosed(e.s.Shutdown()))
+	}
+}
