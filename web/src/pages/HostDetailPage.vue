@@ -71,9 +71,9 @@ watch(tab, async (t) => {
   stopLive()
   if (t === "config" && !config.value) config.value = (await api.hostConfig(name.value)).content
   if (t === "logs") {
-    lines.value = (await api.hostLogs(name.value, "access")).lines
+    lines.value = (await api.hostLogs(name.value, "access")).lines ?? []
     source = new EventSource(`/api/v1/logs/stream?host=${encodeURIComponent(name.value)}`)
-    source.onmessage = (e) => { lines.value = [...lines.value.slice(-499), e.data] }
+    source.onmessage = (e) => { lines.value = [...(lines.value ?? []).slice(-499), e.data] }
     // The server ends the stream when the session ends; do not reconnect forever.
     source.addEventListener("end", stopLive)
     source.onerror = stopLive
@@ -134,7 +134,7 @@ watch(tab, async (t) => {
         </template>
         <template #config><pre class="m-0 overflow-auto rounded-card border border-border bg-surface p-4 font-mono text-[12px] leading-relaxed text-text-body">{{ config }}</pre></template>
         <template #logs>
-          <pre class="m-0 h-[420px] overflow-auto rounded-card border border-border bg-surface p-4 font-mono text-[12px] leading-relaxed text-text-body" aria-live="off">{{ lines.join("\n") || "No log lines yet." }}</pre>
+          <pre class="m-0 h-[420px] overflow-auto rounded-card border border-border bg-surface p-4 font-mono text-[12px] leading-relaxed text-text-body" aria-live="off">{{ (lines ?? []).join("\n") || "No log lines yet." }}</pre>
         </template>
       </Tabs>
     </PageState>
