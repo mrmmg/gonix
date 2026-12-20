@@ -42,6 +42,10 @@ type WebConfig struct {
 	SocketGroup string `yaml:"socket_group,omitempty"`
 	// Hostname is the only Host header the panel answers to.
 	Hostname string `yaml:"hostname"`
+	// Direct means no Nginx host in front (--no-vhost on a loopback TCP
+	// listen address): the panel is reached at http://<listen>/ and answers
+	// to that address instead of Hostname.
+	Direct bool `yaml:"direct,omitempty"`
 	// Allow lists the client CIDRs. Empty means loopback and private ranges.
 	Allow []string `yaml:"allow"`
 	// TrustedProxies are TCP peers whose X-Forwarded-For is believed.
@@ -86,10 +90,19 @@ func (w WebConfig) Validate() error {
 	if _, err := ParsePrefixes(w.TrustedProxies); err != nil {
 		return fmt.Errorf("web.trusted_proxies: %w", err)
 	}
+	if w.Direct {
+		network, addr, err := ParseWebListen(w.Listen)
+		if err != nil {
+			return fmt.Errorf("web.listen: %w", err)
+		}
+		if host, _, _ := net.SplitHostPort(addr); network != "tcp" || !net.ParseIP(host).IsLoopback() {
+			return fmt.Errorf("web.direct needs a loopback listen address such as 127.0.0.1:7777")
+		}
+	}
 	if w.Hostname != "" && !reHostname.MatchString(w.Hostname) {
 		return fmt.Errorf("web.hostname %q must be a plain lower-case host name (no port, no scheme)", w.Hostname)
 	}
-	if w.Enabled && w.Hostname == "" {
+	if w.Enabled && w.Hostname == "" && !w.Direct {
 		return fmt.Errorf("web.hostname is required when the panel is enabled")
 	}
 	for _, p := range []string{w.ControlSocket, w.Dir} {
@@ -153,4 +166,15 @@ func ParsePrefixes(list []string) ([]netip.Prefix, error) {
 		out = append(out, netip.PrefixFrom(a, a.BitLen()))
 	}
 	return out, nil
+}
+
+// PanelURL is where a browser reaches the panel: the listen address when
+// Direct, otherwise https on the host name (through the Nginx host).
+func (w WebConfig) PanelURL() string {
+	if w.Direct {
+		if _, addr, err := ParseWebListen(w.Listen); err == nil {
+			return "http://" + addr + "/"
+		}
+	}
+	return "https://" + w.Hostname + "/"
 }

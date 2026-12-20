@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/mrmmg/gonix/internal/config"
 	"net"
 	"net/http"
 	"net/url"
@@ -91,6 +92,10 @@ func (s *Server) guard(next http.Handler) http.Handler {
 
 // hostOK is the DNS rebinding defence: only the configured name is served.
 func (s *Server) hostOK(host string) bool {
+	if s.cfg.Direct {
+		_, addr, _ := config.ParseWebListen(s.cfg.Listen)
+		return strings.EqualFold(host, addr)
+	}
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
@@ -109,12 +114,12 @@ func (s *Server) closedPage(w http.ResponseWriter, r *http.Request) {
 
 // openTokenGate lets a browser through only after it used the one-time link.
 func (s *Server) openTokenGate(w http.ResponseWriter, r *http.Request) bool {
-	if c, err := r.Cookie(openCookie); err == nil && s.hasOpenCookie(c.Value) {
+	if c, err := r.Cookie(s.openCookieName()); err == nil && s.hasOpenCookie(c.Value) {
 		return true
 	}
 	if tok := r.URL.Query().Get("open"); tok != "" && r.Method == http.MethodGet && s.burnOpenToken(tok) {
 		if c, err := s.grantOpenCookie(); err == nil {
-			http.SetCookie(w, &http.Cookie{Name: openCookie, Value: c, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode, MaxAge: int(s.cfg.Window.Seconds())})
+			http.SetCookie(w, &http.Cookie{Name: s.openCookieName(), Value: c, Path: "/", HttpOnly: true, Secure: !s.plainCookies(), SameSite: http.SameSiteStrictMode, MaxAge: int(s.cfg.Window.Seconds())})
 			http.Redirect(w, r, "/", http.StatusSeeOther)
 			return false
 		}
@@ -131,7 +136,7 @@ func (s *Server) authed(next http.Handler, selfService bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip, _ := r.Context().Value(keyIP).(string)
 		var token string
-		if c, err := r.Cookie(SessionCookie); err == nil {
+		if c, err := r.Cookie(s.sessionCookieName()); err == nil {
 			token = c.Value
 		}
 		ss, res := s.sess.lookup(token, ip, r.UserAgent(), s.now())
@@ -142,7 +147,7 @@ func (s *Server) authed(next http.Handler, selfService bool) http.Handler {
 			s.auditEvent(s.whoCtx(ss), "web_session_ended", ss.User+": client address or browser changed", audit.ResultFailure, nil)
 		}
 		if res != lookupOK {
-			clearCookie(w)
+			s.clearCookie(w)
 			writeErr(w, http.StatusUnauthorized, "not logged in")
 			return
 		}
@@ -151,7 +156,7 @@ func (s *Server) authed(next http.Handler, selfService bool) http.Handler {
 		if err != nil || !info.Enabled {
 			s.sess.endToken(token)
 			s.auditEvent(s.whoCtx(ss), "web_session_ended", ss.User+": the account is gone or disabled", audit.ResultSuccess, nil)
-			clearCookie(w)
+			s.clearCookie(w)
 			writeErr(w, http.StatusUnauthorized, "not logged in")
 			return
 		}
@@ -196,6 +201,10 @@ func (s *Server) csrfOK(r *http.Request) bool {
 	}
 	if s.Dev {
 		return true
+	}
+	if s.cfg.Direct {
+		_, addr, _ := config.ParseWebListen(s.cfg.Listen)
+		return u.Scheme == "http" && strings.EqualFold(u.Host, addr)
 	}
 	return u.Scheme == "https" && strings.EqualFold(u.Hostname(), s.cfg.Hostname)
 }
@@ -271,7 +280,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	s.ipLim.success(ipKey)
 	s.userLim.success(userKey)
 	http.SetCookie(w, &http.Cookie{
-		Name: SessionCookie, Value: token, Path: "/", HttpOnly: true, Secure: true,
+		Name: s.sessionCookieName(), Value: token, Path: "/", HttpOnly: true, Secure: !s.plainCookies(),
 		SameSite: http.SameSiteStrictMode, Expires: ss.Expires, MaxAge: int(ss.Expires.Sub(now).Seconds()),
 	})
 	s.auditEvent(s.whoCtx(ss), "web_login", ss.User, audit.ResultSuccess, nil)
@@ -294,7 +303,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	ss := r.Context().Value(keySession).(Session)
 	s.sess.endToken(r.Context().Value(keyToken).(string))
 	s.auditEvent(s.whoCtx(ss), "web_logout", ss.User, audit.ResultSuccess, nil)
-	clearCookie(w)
+	s.clearCookie(w)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -356,10 +365,30 @@ func writeErr(w http.ResponseWriter, code int, msg string) {
 	writeJSON(w, code, map[string]any{"error": msg})
 }
 
-func clearCookie(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{Name: SessionCookie, Value: "", Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode, MaxAge: -1})
+func (s *Server) clearCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{Name: s.sessionCookieName(), Value: "", Path: "/", HttpOnly: true, Secure: !s.plainCookies(), SameSite: http.SameSiteStrictMode, MaxAge: -1})
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
 
 const closedHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Panel closed</title></head><body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f5f6fa;color:#1f2430"><main style="text-align:center;padding:24px"><h1 style="font-size:20px">This panel is closed</h1><p>Ask an administrator to open it from the terminal.</p></main></body></html>`
+
+// plainCookies: direct mode and the loopback dev server run on plain http,
+// so their cookies drop Secure and the __Host- prefix.
+func (s *Server) plainCookies() bool { return s.cfg.Direct || s.Dev }
+
+// The __Host- prefix needs the Secure flag, which a browser may refuse on
+// plain http; in direct mode the cookies drop both.
+func (s *Server) sessionCookieName() string {
+	if s.plainCookies() {
+		return strings.TrimPrefix(SessionCookie, "__Host-")
+	}
+	return SessionCookie
+}
+
+func (s *Server) openCookieName() string {
+	if s.plainCookies() {
+		return strings.TrimPrefix(openCookie, "__Host-")
+	}
+	return openCookie
+}

@@ -258,7 +258,7 @@ func webOpen(e *env, args []string) error {
 	if err != nil {
 		return err
 	}
-	url := "https://" + cfg.Web.Hostname + "/"
+	url := cfg.Web.PanelURL()
 	if res.Token != "" {
 		url += "?open=" + res.Token
 	}

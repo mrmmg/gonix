@@ -86,7 +86,7 @@ func newWebSetupWizard(deps Deps) *wizardScreen {
 			case oerr != nil:
 				msg += "\nCould not open it now: " + oerr.Error() + "\nStart the server (sudo gonix web service install, or: gonix web serve), then open it."
 			default:
-				msg += "\nOpen until " + res.Until.Format("15:04:05") + ": https://" + w.Hostname + "/"
+				msg += "\nOpen until " + res.Until.Format("15:04:05") + ": " + w.PanelURL()
 				if res.Token != "" {
 					msg += "?open=" + res.Token
 				}

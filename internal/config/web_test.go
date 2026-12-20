@@ -146,3 +146,18 @@ func TestSaveWebKeepsTheRestOfTheFile(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPanelURL(t *testing.T) {
+	w := WebConfig{Hostname: "panel.lan", Listen: "127.0.0.1:7777"}
+	if got := w.PanelURL(); got != "https://panel.lan/" {
+		t.Fatalf("got %q", got)
+	}
+	w.Direct = true
+	if got := w.PanelURL(); got != "http://127.0.0.1:7777/" {
+		t.Fatalf("got %q", got)
+	}
+	w.Listen = "10.0.0.5:7777"
+	if err := w.Validate(); err == nil {
+		t.Fatal("direct on a non-loopback address must fail")
+	}
+}

@@ -127,7 +127,7 @@ func (s *webPanelScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 			}
 			msg := "The panel accepts logins until " + res.Until.Format("15:04:05") + "."
 			if res.Token != "" {
-				msg += "\nOne-time link: https://" + s.deps.Config.Web.Hostname + "/?open=" + res.Token
+				msg += "\nOne-time link: " + s.deps.Config.Web.PanelURL() + "?open=" + res.Token
 			}
 			return newResultScreen(s.deps, "Open the login window", true, msg, newWebPanelScreen(s.deps)), nil
 		case wpClose:

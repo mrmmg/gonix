@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -82,6 +83,16 @@ func (in Input) Merge(cur config.WebConfig) (config.WebConfig, error) {
 		w.RequireOpenToken = *in.RequireOpenToken
 	}
 	w.Enabled = true
+	w.Direct = false
+	if in.NoVhost {
+		// No Nginx host: reach the panel on its own loopback address. With a
+		// Unix socket the user's own proxy is in front, so the host name stays.
+		if network, addr, err := config.ParseWebListen(w.Listen); err == nil && network == "tcp" {
+			if host, _, _ := net.SplitHostPort(addr); net.ParseIP(host).IsLoopback() {
+				w.Direct = true
+			}
+		}
+	}
 	if err := w.Validate(); err != nil {
 		return w, usage("%v", err)
 	}
