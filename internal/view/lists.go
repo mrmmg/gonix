@@ -93,6 +93,13 @@ type Cert struct {
 	Error     string    `json:"error,omitempty"`
 	Source    string    `json:"source"`
 	Path      string    `json:"path"`
+
+	Subject     string    `json:"subject"`
+	NotBefore   time.Time `json:"not_before"`
+	Fingerprint string    `json:"fingerprint"`
+	KeyPath     string    `json:"key_path"`
+	RenewedBy   string    `json:"renewed_by"`
+	Chain       string    `json:"chain"` // "ok", or why verification failed
 }
 
 type Finding struct {
@@ -227,7 +234,13 @@ func Certs(s *app.Services) ([]Cert, error) {
 	}
 	out := []Cert{}
 	for _, c := range certs {
-		out = append(out, Cert{c.Domain, string(c.Status), c.NotAfter, c.RemainingHuman(), nonNil(c.SANs), c.Issuer, string(c.KeyType), c.KeyMatches, c.ParseError, c.Source, c.CertPath})
+		out = append(out, Cert{
+			Name: c.Domain, Status: string(c.Status), NotAfter: c.NotAfter, Remaining: c.RemainingHuman(),
+			Names: nonNil(c.SANs), Issuer: c.Issuer, KeyType: string(c.KeyType), KeyOK: c.KeyMatches,
+			Error: c.ParseError, Source: c.Source, Path: c.CertPath,
+			Subject: c.Subject, NotBefore: c.NotBefore, Fingerprint: c.Fingerprint, KeyPath: c.KeyPath,
+			RenewedBy: renewedBy(c), Chain: chainState(c),
+		})
 	}
 	return out, nil
 }
@@ -238,4 +251,29 @@ func Findings(fs []lint.Finding) []Finding {
 		out = append(out, Finding{strings.ToLower(f.Severity.String()), f.Target, f.Message})
 	}
 	return out
+}
+
+func renewedBy(c certificates.Certificate) string {
+	if c.Source != certificates.SourceCertbot {
+		return "GoNix (certbot + Cloudflare DNS-01)"
+	}
+	l, ok := certificates.CertbotLineage(c.CertPath)
+	if !ok {
+		return "certbot"
+	}
+	auth := l.Authenticator
+	if auth == "" {
+		auth = "unknown"
+	}
+	return "certbot (authenticator: " + auth + ")"
+}
+
+func chainState(c certificates.Certificate) string {
+	if c.ParseError != "" {
+		return "unknown"
+	}
+	if err := certificates.VerifyChain(c.CertPath); err != nil {
+		return err.Error()
+	}
+	return "ok"
 }

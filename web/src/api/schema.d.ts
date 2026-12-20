@@ -103,6 +103,12 @@ export type Certificate = {
   error?: string
   source: string
   path: string
+  subject: string
+  not_before: string
+  fingerprint: string
+  key_path: string
+  renewed_by: string
+  chain: string
 }
 
 export type AccessList = {
