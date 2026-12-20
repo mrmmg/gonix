@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-var reInclude = regexp.MustCompile(`(?m)^\s*include\s+([^;]+);`)
+var reInclude = regexp.MustCompile(`(?m)(?:^|[{;])\s*include\s+([^;]+);`)
 
 // IncludesDir reports whether configDir/nginx.conf has an include directive
 // whose pattern matches .conf files in dir, e.g. `include

@@ -16,6 +16,9 @@ func TestIncludesDir(t *testing.T) {
 		{"http {\n    include /etc/nginx/conf.d/*;\n}\n", true},
 		{"http {\n    # include /etc/nginx/conf.d/*.conf;\n    include sites-enabled/*;\n}\n", false},
 		{"http {\n    include mime.types;\n}\n", false},
+		// A one-line block, as the Stream Proxies page suggests.
+		{"stream { include /etc/nginx/conf.d/*.conf; }\n", true},
+		{"http { gzip on; include /etc/nginx/conf.d/*.conf; }\n", true},
 	} {
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, "nginx.conf"), []byte(tc.conf), 0o644); err != nil {
