@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mrmmg/gonix/internal/config"
+	"github.com/mrmmg/gonix/internal/webauth"
 )
 
 func webCLI(t *testing.T) (*harness, string) {
@@ -140,5 +141,18 @@ func TestWebSetupOneStep(t *testing.T) {
 	}
 	if got, _ := config.Load(cfg); !got.Web.Enabled {
 		t.Fatal("not enabled")
+	}
+}
+
+func TestWebSetupNoCertificateCreatesNoAccount(t *testing.T) {
+	h, cfg := webCLI(t)
+	stdin = strings.NewReader("a-long-test-password\n")
+	out := h.fails(2, "--config", cfg, "web", "setup", "--hostname", "panel.lan")
+	if !strings.Contains(out, "no stored certificate") || strings.Contains(out, "created") {
+		t.Fatalf("%s", out)
+	}
+	got, _ := config.Load(cfg)
+	if ok, _ := webauth.Open(got.Web.Dir, false).HasEnabledAdmin(); ok {
+		t.Fatal("an account was created although setup failed")
 	}
 }

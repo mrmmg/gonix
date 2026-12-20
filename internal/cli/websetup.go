@@ -3,6 +3,9 @@ package cli
 import (
 	"flag"
 
+	"github.com/mrmmg/gonix/internal/config"
+	"github.com/mrmmg/gonix/internal/websetup"
+
 	"github.com/mrmmg/gonix/internal/webauth"
 )
 
@@ -33,6 +36,11 @@ func webSetup(e *env, args []string) error {
 	})
 	cfg, err := e.webCfg()
 	if err != nil {
+		return err
+	}
+	// Fail before the account is created: otherwise the 2FA secret and the
+	// recovery codes are printed for a panel that is never enabled.
+	if err := setupCertCheck(cfg, fs); err != nil {
 		return err
 	}
 	store := webauth.Open(cfg.Web.Dir, false)
@@ -71,6 +79,26 @@ func webSetup(e *env, args []string) error {
 			oa = append(oa, "--for="+*forFlag)
 		}
 		return webOpen(e, oa)
+	}
+	return nil
+}
+
+// setupCertCheck refuses early when 'web enable' would stop at a missing
+// certificate for the panel's nginx host.
+func setupCertCheck(cfg *config.Config, fs *flag.FlagSet) error {
+	get := func(n string) string { return fs.Lookup(n).Value.String() }
+	if get("no-vhost") == "true" || get("tls-cert") != "" {
+		return nil
+	}
+	host := get("hostname")
+	if host == "" {
+		host = cfg.Web.Hostname
+	}
+	if host == "" {
+		return nil // 'web enable' reports the missing host name
+	}
+	if _, ok := websetup.CertificateFor(cfg, host); !ok {
+		return usageErr("no stored certificate covers %s; pass --tls-cert and --tls-key, get one with 'gonix cert', or use --no-vhost", host)
 	}
 	return nil
 }
