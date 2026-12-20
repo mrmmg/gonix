@@ -23,16 +23,24 @@ const paused = ref(false)
 const live = ref(false)
 const failed = ref("")
 const lines = ref<string[]>([])
+// Lines that arrive while paused wait here and are added on resume, so
+// pausing to read never loses a line.
+const held = ref<string[]>([])
 const box = ref<HTMLElement>()
 
 let source: EventSource | undefined
 let gen = 0 // a late answer from a host or kind we already left is dropped
 function stop() { source?.close(); source = undefined; live.value = false }
+function append(more: string[]) {
+  const next = lines.value.concat(more)
+  lines.value = next.length > MAX ? next.slice(-MAX) : next
+}
 onBeforeUnmount(stop)
 
 async function open() {
   stop()
   lines.value = []
+  held.value = []
   failed.value = ""
   if (!host.value) return
   const my = ++gen
@@ -49,10 +57,11 @@ async function open() {
   source = es
   live.value = true
   es.onmessage = (e) => {
-    if (paused.value) return
-    const next = lines.value.length >= MAX ? lines.value.slice(-(MAX - 1)) : lines.value.slice()
-    next.push(e.data)
-    lines.value = next
+    if (paused.value) {
+      held.value = held.value.length >= MAX ? [...held.value.slice(-(MAX - 1)), e.data] : [...held.value, e.data]
+      return
+    }
+    append([e.data])
   }
   // The server ends the stream when the session ends; do not reconnect forever.
   es.addEventListener("end", stop)
@@ -72,7 +81,10 @@ watch(shown, () => {
   if (atEnd) void nextTick(() => { el.scrollTop = el.scrollHeight })
 })
 watch(live, (v) => { if (v) paused.value = false })
-function clear() { lines.value = [] }
+watch(paused, (p) => {
+  if (!p && held.value.length) { append(held.value); held.value = [] }
+})
+function clear() { lines.value = []; held.value = [] }
 </script>
 
 <template>
@@ -90,7 +102,7 @@ function clear() { lines.value = [] }
       <template v-else>
         <p v-if="failed" class="mb-2 text-[13px] text-bad">{{ failed }}</p>
         <p class="mb-2 text-[12px] text-muted" role="status">
-          {{ live ? (paused ? "Paused" : "Live") : "Not live" }} · {{ shown.length }}<template v-if="filter"> of {{ lines.length }}</template> lines
+          {{ live ? (paused ? (held.length ? `Paused, ${held.length} new` : "Paused") : "Live") : "Not live" }} · {{ shown.length }}<template v-if="filter"> of {{ lines.length }}</template> lines
         </p>
         <pre ref="box" class="m-0 h-[480px] overflow-auto rounded-card border border-border bg-surface p-4 font-mono text-[12px] leading-relaxed text-text-body" aria-live="off">{{ shown.join("\n") || (filter ? "No line matches the filter." : "No log lines yet.") }}</pre>
       </template>
