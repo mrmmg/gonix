@@ -236,9 +236,14 @@ func TrackedPaths(workTree string, dirs ...string) []string {
 }
 
 // Message is the commit message for an audited change, e.g.
-// "host_created example.com (root via cli)".
+// "host_created example.com (root via cli)". A change from the web panel
+// names the panel user, "(admin via web)": the Linux user is only the
+// account the panel server runs as.
 func Message(e audit.Entry) string {
 	by := e.User
+	if e.Panel != "" {
+		by = e.Panel
+	}
 	if e.Actor != "" {
 		by += " via " + e.Actor
 	}

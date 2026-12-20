@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mrmmg/gonix/internal/audit"
 	"github.com/mrmmg/gonix/internal/nginx"
 )
 
@@ -120,5 +121,16 @@ func TestPanelDirectoryIsNeverTracked(t *testing.T) {
 	got := TrackedPaths("/etc", "/etc/nginx/sites-available", "/etc/gonix/web", "/etc/gonix/web/users.yaml")
 	if !reflect.DeepEqual(got, []string{"nginx/sites-available"}) {
 		t.Fatalf("tracked = %v", got)
+	}
+}
+
+func TestMessageNamesPanelUser(t *testing.T) {
+	cli := audit.Entry{User: "root", Action: "host_created", Target: "a.com", Actor: "cli"}
+	if got := Message(cli); got != "host_created a.com (root via cli)" {
+		t.Errorf("cli: %q", got)
+	}
+	web := audit.Entry{User: "unknown", Action: "host_created", Target: "a.com", Actor: "web", Panel: "admin"}
+	if got := Message(web); got != "host_created a.com (admin via web)" {
+		t.Errorf("web: %q", got)
 	}
 }
