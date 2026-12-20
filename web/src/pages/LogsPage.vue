@@ -1,25 +1,99 @@
 <script setup lang="ts">
-// Pick a host, then open it on its Logs tab, where the live stream runs.
-import { useRouter } from "vue-router"
+// Read a host's access or error log here, live. No redirect to the host page.
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 
 import { api } from "@/api/client"
+import Button from "@/components/Button.vue"
 import PageHeader from "@/components/PageHeader.vue"
 import PageState from "@/components/PageState.vue"
-import Table from "@/components/Table.vue"
+import SearchInput from "@/components/SearchInput.vue"
+import SegmentedControl from "@/components/SegmentedControl.vue"
+import Select from "@/components/Select.vue"
 import { useLoad } from "@/composables/useLoad"
 import AppShell from "@/layouts/AppShell.vue"
 
-const router = useRouter()
+const MAX = 1000
 const { data, loading, error, reload } = useLoad(api.hosts)
+const hostOptions = computed(() => (data.value ?? []).map((h) => ({ label: h.name, value: h.name })))
+
+const host = ref("")
+const kind = ref<"access" | "error">("access")
+const filter = ref("")
+const paused = ref(false)
+const live = ref(false)
+const failed = ref("")
+const lines = ref<string[]>([])
+const box = ref<HTMLElement>()
+
+let source: EventSource | undefined
+let gen = 0 // a late answer from a host or kind we already left is dropped
+function stop() { source?.close(); source = undefined; live.value = false }
+onBeforeUnmount(stop)
+
+async function open() {
+  stop()
+  lines.value = []
+  failed.value = ""
+  if (!host.value) return
+  const my = ++gen
+  try {
+    const first = (await api.hostLogs(host.value, kind.value)).lines ?? []
+    if (my !== gen) return
+    lines.value = first
+  } catch {
+    if (my !== gen) return
+    failed.value = "Could not read this log."
+    return
+  }
+  const es = new EventSource(`/api/v1/logs/stream?host=${encodeURIComponent(host.value)}&kind=${kind.value}`)
+  source = es
+  live.value = true
+  es.onmessage = (e) => {
+    if (paused.value) return
+    const next = lines.value.length >= MAX ? lines.value.slice(-(MAX - 1)) : lines.value.slice()
+    next.push(e.data)
+    lines.value = next
+  }
+  // The server ends the stream when the session ends; do not reconnect forever.
+  es.addEventListener("end", stop)
+  es.onerror = stop
+}
+watch([host, kind], open)
+
+const shown = computed(() => {
+  const q = filter.value.trim().toLowerCase()
+  return q ? lines.value.filter((l) => l.toLowerCase().includes(q)) : lines.value
+})
+// Keep the newest line in view, unless paused or the reader scrolled up.
+watch(shown, () => {
+  const el = box.value
+  if (!el || paused.value) return
+  const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+  if (atEnd) void nextTick(() => { el.scrollTop = el.scrollHeight })
+})
+watch(live, (v) => { if (v) paused.value = false })
+function clear() { lines.value = [] }
 </script>
 
 <template>
   <AppShell>
-    <PageHeader title="Logs" subtitle="Choose a host to read its access log live." />
-    <PageState :loading="loading" :error="error" :empty="!data?.length" @retry="reload">
-      <Table :rows="(data ?? []).map((h) => ({ id: h.file, name: h.name }))" :columns="[{ key: 'name', label: 'Host' }]">
-        <template #name="{ row }"><a :href="`/hosts/${row.name}`" class="font-semibold text-accent no-underline" @click.prevent="router.push(`/hosts/${row.name}`)">{{ row.name }}</a></template>
-      </Table>
+    <PageHeader title="Logs" subtitle="Read a host's access or error log live." />
+    <PageState :loading="loading" :error="error" :empty="!hostOptions.length" empty-text="No hosts yet." @retry="reload">
+      <div class="mb-4 flex flex-wrap items-end gap-3">
+        <div class="w-64"><Select id="log-host" v-model="host" label="Host" placeholder="Choose a host" :options="hostOptions" /></div>
+        <SegmentedControl v-model="kind" name="log-kind" label="Which log" :options="[{ label: 'Access', value: 'access' }, { label: 'Error', value: 'error' }]" :disabled="!host" />
+        <div class="min-w-56 flex-1"><SearchInput v-model="filter" label="Filter lines" placeholder="Filter, e.g. 404 or an IP" /></div>
+        <Button variant="secondary" :disabled="!live" @click="paused = !paused">{{ paused ? "Resume" : "Pause" }}</Button>
+        <Button variant="secondary" :disabled="!host" @click="clear">Clear</Button>
+      </div>
+      <p v-if="!host" class="m-0 rounded-card border border-border bg-surface px-6 py-10 text-center text-muted">Choose a host to see its log.</p>
+      <template v-else>
+        <p v-if="failed" class="mb-2 text-[13px] text-bad">{{ failed }}</p>
+        <p class="mb-2 text-[12px] text-muted" role="status">
+          {{ live ? (paused ? "Paused" : "Live") : "Not live" }} · {{ shown.length }}<template v-if="filter"> of {{ lines.length }}</template> lines
+        </p>
+        <pre ref="box" class="m-0 h-[480px] overflow-auto rounded-card border border-border bg-surface p-4 font-mono text-[12px] leading-relaxed text-text-body" aria-live="off">{{ shown.join("\n") || (filter ? "No line matches the filter." : "No log lines yet.") }}</pre>
+      </template>
     </PageState>
   </AppShell>
 </template>
