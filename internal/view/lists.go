@@ -69,8 +69,9 @@ type Countries struct {
 }
 
 type AccessList struct {
-	Name  string   `json:"name"`
-	Users []string `json:"users"`
+	Name   string   `json:"name"`
+	Users  []string `json:"users"`
+	UsedBy []string `json:"used_by"`
 }
 
 type ErrorPages struct {
@@ -180,9 +181,25 @@ func AccessLists(s *app.Services) ([]AccessList, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Which hosts (and locations) use each list, like the TUI's "View Hosts Using This List".
+	used := map[string][]string{}
+	if s.Manager != nil {
+		if hs, err := s.Manager.ListHosts(); err == nil {
+			for _, h := range hs {
+				if h.AccessListName != "" {
+					used[h.AccessListName] = append(used[h.AccessListName], h.ServerName)
+				}
+				for _, loc := range h.Locations {
+					if loc.AccessListName != "" {
+						used[loc.AccessListName] = append(used[loc.AccessListName], h.ServerName+" "+loc.Path)
+					}
+				}
+			}
+		}
+	}
 	out := []AccessList{}
 	for _, l := range lists {
-		out = append(out, AccessList{l.Name, nonNil(l.Users)})
+		out = append(out, AccessList{l.Name, nonNil(l.Users), nonNil(used[l.Name])})
 	}
 	return out, nil
 }

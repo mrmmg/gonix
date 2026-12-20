@@ -108,6 +108,7 @@ export type Certificate = {
 export type AccessList = {
   name: string
   users: string[]
+  used_by: string[]
 }
 
 export type IPList = {
