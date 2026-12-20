@@ -49,6 +49,7 @@ func (s *Server) writeRoutes() []writeRoute {
 	all = append(all, s.certRoutes()...)
 	all = append(all, s.resourceRoutes()...)
 	all = append(all, s.systemRoutes()...)
+	all = append(all, s.monitoringRoutes()...)
 	return all
 }
 
@@ -71,6 +72,8 @@ func (s *Server) readRoutes() []route {
 		{"GET /api/v1/history", s.getHistory},
 		{"GET /api/v1/history/{hash}", s.getCommit},
 		{"GET /api/v1/monitoring", s.getMonitoring},
+		{"GET /api/v1/monitoring/metrics", s.getMetricsPreview},
+		{"GET /api/v1/monitoring/dashboard", s.getDashboard},
 		{"GET /api/v1/nginx", s.getNginx},
 		{"GET /api/v1/settings", s.getSettings},
 		{"GET /api/v1/logs/stream", s.streamLogs},
@@ -302,18 +305,6 @@ func (s *Server) getCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"hash": hash, "diff": diff})
-}
-
-func (s *Server) getMonitoring(w http.ResponseWriter, r *http.Request) {
-	b := s.backend(w)
-	if b == nil {
-		return
-	}
-	st := b.Exporter.Status(r.Context())
-	writeJSON(w, http.StatusOK, map[string]any{
-		"unit": st.Unit, "installed": st.Installed, "running": st.Active, "state": st.State,
-		"enabled_at_boot": st.Enabled, "url": st.URL, "settings": b.Config.Monitoring,
-	})
 }
 
 func (s *Server) getNginx(w http.ResponseWriter, r *http.Request) {

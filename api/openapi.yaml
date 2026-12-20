@@ -564,6 +564,14 @@ components:
           type: string
         settings:
           type: object
+        unit_stale:
+          type: boolean
+        collectors:
+          type: array
+          items:
+            type: string
+        unit_file:
+          type: string
     NginxStatus:
       type: object
       required:
@@ -1541,6 +1549,137 @@ paths:
               properties:
                 update_check: *id001
                 restart_exporter: *id001
+  /monitoring/metrics:
+    get:
+      summary: One scrape of the metrics, as Prometheus would see it
+      responses:
+        '200':
+          description: The metrics text
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - text
+                properties:
+                  text:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /monitoring/dashboard:
+    get:
+      summary: Download the Grafana dashboard for these metrics
+      responses:
+        '200':
+          description: The dashboard file
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /monitoring/enable:
+    post:
+      summary: Install the exporter unit; start now and at boot
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+  /monitoring/disable:
+    post:
+      summary: Stop the exporter and do not start it at boot
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+  /monitoring/start:
+    post:
+      summary: Start the exporter
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+  /monitoring/stop:
+    post:
+      summary: Stop the exporter
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+  /monitoring/restart:
+    post:
+      summary: Restart the exporter
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+  /monitoring/settings:
+    put:
+      summary: Save the exporter settings; a running exporter is restarted
+      parameters:
+      - *id010
+      responses:
+        '200': *id004
+        '400': *id005
+        '401': *id006
+        '403': *id007
+        '409': *id008
+        '422': *id009
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                listen:
+                  type: string
+                hosts:
+                  type: array
+                  items:
+                    type: string
+                exclude_hosts:
+                  type: array
+                  items:
+                    type: string
+                collectors:
+                  type: array
+                  items:
+                    type: string
+                cache_ttl:
+                  type: string
+                stub_status:
+                  type: object
+                  properties:
+                    enabled:
+                      type: boolean
+                    listen:
+                      type: string
   /logs/stream:
     get:
       summary: New log lines as Server-Sent Events (ends with the session)

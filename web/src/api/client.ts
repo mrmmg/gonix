@@ -94,6 +94,7 @@ export const api = {
   history: () => request<T.History>("GET", "/history"),
   commit: (hash: string) => request<T.CommitDiff>("GET", "/history/" + encodeURIComponent(hash)),
   monitoring: () => request<T.Monitoring>("GET", "/monitoring"),
+  metricsPreview: () => request<{ text: string }>("GET", "/monitoring/metrics"),
   nginx: () => request<T.NginxStatus>("GET", "/nginx"),
   settings: () => request<T.Settings>("GET", "/settings"),
   updates: (refresh = false) => request<T.UpdateInfo>("GET", "/updates" + (refresh ? "?refresh=1" : "")),

@@ -221,7 +221,19 @@ export type Monitoring = {
   state: string
   enabled_at_boot: boolean
   url: string
-  settings: Record<string, unknown>
+  unit_stale: boolean
+  collectors: string[]
+  unit_file: string
+  settings: MonitoringSettings
+}
+
+export type MonitoringSettings = {
+  listen: string
+  hosts: string[]
+  exclude_hosts: string[]
+  collectors: string[]
+  cache_ttl: string
+  stub_status: { enabled: boolean; listen: string }
 }
 
 export type NginxStatus = {
