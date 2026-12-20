@@ -12,6 +12,7 @@ import PageHeader from "@/components/PageHeader.vue"
 import PageState from "@/components/PageState.vue"
 import ActionDialog from "@/components/ActionDialog.vue"
 import Field from "@/components/Field.vue"
+import Select from "@/components/Select.vue"
 import Tabs from "@/components/Tabs.vue"
 import WriteButton from "@/components/WriteButton.vue"
 import { useRouter } from "vue-router"
@@ -36,17 +37,46 @@ function stopLive() { source?.close(); source = undefined }
 onBeforeUnmount(stopLive)
 
 // What the dialog does now. Every change is a dry run first (Review), then Apply.
-type Act = "upstream" | "toggle" | "delete" | "maintenance" | "addloc" | "https" | "access"
+type Act = "upstream" | "toggle" | "delete" | "maintenance" | "addloc" | "remloc" | "https" | "access"
 const act = ref<Act>("upstream")
 const dialog = ref(false)
-const f = ref({ upstream: "", websocket: false, path: "", cert: "", accessList: "", ipList: "", rateLimit: "", bypass: "" })
+const f = ref({ upstream: "", group: "", websocket: false, path: "", cert: "", accessList: "", ipList: "", rateLimit: "", bypass: "" })
 const base = computed(() => "/hosts/" + encodeURIComponent(name.value))
-function start(a: Act) {
+function start(a: Act, loc = "") {
   act.value = a
   const h = host.value
   const p = h?.locations?.find((l) => l.path === "/")?.proxy
-  f.value = { upstream: p?.upstream ?? "", websocket: p?.websocket ?? false, path: "", cert: "", accessList: h?.access_list ?? "", ipList: h?.ip_list ?? "", rateLimit: h?.rate_limit ?? "", bypass: "" }
+  f.value = { upstream: p?.upstream ?? "", group: "", websocket: p?.websocket ?? false, path: loc, cert: h?.ssl?.certificate ?? "", accessList: h?.access_list ?? "", ipList: h?.ip_list ?? "", rateLimit: h?.rate_limit ?? "", bypass: "" }
   dialog.value = true
+  if (a === "access" || a === "https" || a === "addloc") void loadChoices()
+}
+// Choices for the Access and HTTPS dialogs, read when one opens so a list
+// made a moment ago (in the CLI, the TUI or another tab) is offered.
+type Opt = { label: string; value: string }
+const choices = ref<{ access: Opt[]; ip: Opt[]; limit: Opt[]; cert: Opt[]; group: Opt[] }>({ access: [], ip: [], limit: [], cert: [], group: [] })
+function opts(none: string, names: string[], current: string): Opt[] {
+  const o = [{ label: none, value: "" }, ...names.map((n) => ({ label: n, value: n }))]
+  // Keep a value the host already uses even if it is not listed any more.
+  if (current && !names.includes(current)) o.push({ label: current + " (missing)", value: current })
+  return o
+}
+async function loadChoices() {
+  try {
+    const [al, ip, rl, c, ug] = await Promise.all([api.accessLists(), api.ipLists(), api.rateLimits(), api.certificates(), api.upstreams()])
+    const gonixCerts = c.filter((x) => x.source === "gonix")
+    // The host stores the certificate's file path; the dialog picks by name.
+    const cur = gonixCerts.find((x) => x.path === f.value.cert)
+    if (cur) f.value.cert = cur.name
+    choices.value = {
+      access: opts("None", al.map((x) => x.name), f.value.accessList),
+      ip: opts("None", ip.map((x) => x.name), f.value.ipList),
+      limit: opts("None", rl.map((x) => x.Name), f.value.rateLimit),
+      cert: opts("No HTTPS", gonixCerts.map((x) => x.name), f.value.cert),
+      group: opts("An address (below)", ug.map((x) => x.name), ""),
+    }
+  } catch (e) {
+    notify.bad(e instanceof Error ? e.message : String(e))
+  }
 }
 const call = computed<{ method: "POST" | "PUT" | "PATCH" | "DELETE"; path: string; body?: unknown; title: string; confirm?: string; destructive?: boolean; label?: string }>(() => {
   const h = host.value
@@ -54,7 +84,8 @@ const call = computed<{ method: "POST" | "PUT" | "PATCH" | "DELETE"; path: strin
     case "upstream": return { method: "PATCH", path: base.value, title: "Where requests go", body: { proxy: { upstream: f.value.upstream, websocket: f.value.websocket } } }
     case "access": return { method: "PATCH", path: base.value, title: "Access", body: { access_list: f.value.accessList, ip_list: f.value.ipList, rate_limit: f.value.rateLimit } }
     case "https": return { method: "PATCH", path: base.value, title: "HTTPS", body: { ssl: { certificate: f.value.cert, http2: true, http3: false, force_https: true } } }
-    case "addloc": return { method: "POST", path: base.value + "/locations", title: "Add a location", body: { path: f.value.path, upstream: f.value.upstream } }
+    case "addloc": return { method: "POST", path: base.value + "/locations", title: "Add a location", body: f.value.group ? { path: f.value.path, group: f.value.group } : { path: f.value.path, upstream: f.value.upstream } }
+    case "remloc": return { method: "DELETE", path: base.value + "/locations", title: "Remove a location", body: { path: f.value.path }, confirm: `Remove ${f.value.path} from ${h?.name}? Requests to it are then handled like the rest of the site.`, destructive: true, label: "Remove" }
     case "maintenance": return { method: "PUT", path: base.value + "/maintenance", title: "Maintenance mode", body: { on: !h?.maintenance, bypass: f.value.bypass.split(/[\s,]+/).filter(Boolean) }, label: h?.maintenance ? "Turn off" : "Turn on" }
     case "toggle": return { method: "POST", path: base.value + (h?.enabled ? "/disable" : "/enable"), title: h?.enabled ? "Disable host" : "Enable host", confirm: h?.enabled ? "The site stops answering. Its file is kept." : "The site starts answering.", label: h?.enabled ? "Disable" : "Enable" }
     default: return { method: "DELETE", path: base.value, title: "Delete host", confirm: `Delete ${h?.name}? A backup is kept, and the site stops answering.`, destructive: true }
@@ -113,9 +144,12 @@ watch(tab, async (t) => {
           <Card>
             <p v-if="!host.locations?.length" class="m-0 text-muted">No locations.</p>
             <ul v-else class="m-0 list-none space-y-3 p-0">
-              <li v-for="l in host.locations" :key="l.path" class="text-[14px]">
-                <span class="font-mono font-semibold">{{ l.path }}</span>
-                <span class="ml-3 text-muted">{{ l.proxy ? (l.proxy.group ? "group " + l.proxy.group : l.proxy.upstream) : l.custom ? "custom block" : "" }}</span>
+              <li v-for="l in host.locations" :key="l.path" class="flex items-center justify-between gap-3 text-[14px]">
+                <span>
+                  <span class="font-mono font-semibold">{{ l.path }}</span>
+                  <span class="ml-3 text-muted">{{ l.proxy ? (l.proxy.group ? "group " + l.proxy.group : l.proxy.upstream) : l.custom ? "custom block" : "" }}</span>
+                </span>
+                <WriteButton v-if="host.managed && l.path !== '/'" variant="danger-outline" size="sm" @click="start('remloc', l.path)">Remove</WriteButton>
               </li>
             </ul>
             <template v-if="host.managed" #footer><WriteButton variant="secondary" @click="start('addloc')">Add a location</WriteButton></template>
@@ -145,16 +179,17 @@ watch(tab, async (t) => {
         <Checkbox v-model="f.websocket" label="WebSocket support" />
       </div>
       <div v-else-if="act === 'https'" class="flex flex-col gap-4">
-        <Field id="e-cert" v-model="f.cert" label="Certificate name" hint="A folder in GoNix's certificates directory. Leave empty to turn HTTPS off." />
+        <Select id="e-cert" v-model="f.cert" label="Certificate" hint="A certificate in GoNix's certificates directory. No HTTPS turns it off." :options="choices.cert" />
       </div>
       <div v-else-if="act === 'access'" class="flex flex-col gap-4">
-        <Field id="e-al" v-model="f.accessList" label="Access list" hint="Empty means none" />
-        <Field id="e-ip" v-model="f.ipList" label="IP list" hint="Empty means none" />
-        <Field id="e-rl" v-model="f.rateLimit" label="Rate limit" hint="Empty means none" />
+        <Select id="e-al" v-model="f.accessList" label="Access list" :options="choices.access" />
+        <Select id="e-ip" v-model="f.ipList" label="IP list" :options="choices.ip" />
+        <Select id="e-rl" v-model="f.rateLimit" label="Rate limit" :options="choices.limit" />
       </div>
       <div v-else-if="act === 'addloc'" class="flex flex-col gap-4">
         <Field id="e-path" v-model="f.path" label="Path" hint="e.g. /api/" />
-        <Field id="e-lup" v-model="f.upstream" label="Send requests to" hint="e.g. http://127.0.0.1:5000" />
+        <Select id="e-lgroup" v-model="f.group" label="Upstream group" :options="choices.group" />
+        <Field v-if="!f.group" id="e-lup" v-model="f.upstream" label="Send requests to" hint="e.g. http://127.0.0.1:5000" />
       </div>
       <div v-else-if="act === 'maintenance'" class="flex flex-col gap-4">
         <p class="m-0 text-[14px] text-text-body">{{ host?.maintenance ? "Visitors see the site again." : "Every visitor gets a 503 page, except the addresses below." }}</p>

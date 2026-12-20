@@ -1,11 +1,17 @@
 // What each list screen can create, change and delete: one table, so the
 // forms, the paths and the hints live in one place. Paths and fields match
 // api/openapi.yaml.
+import { api } from "@/api/client"
+
 export interface FieldDef {
   key: string
   label: string
   kind?: "text" | "number" | "password" | "choice" | "bool" | "lines"
   options?: string[]
+  /** A choice whose options are names read from the API when the form opens; the first option is "" (none). */
+  optionsFrom?: () => Promise<string[]>
+  /** Label of the "" option of an optionsFrom choice. */
+  noneLabel?: string
   hint?: string
   required?: boolean
   /** Only when creating (a name cannot change). */
@@ -86,7 +92,7 @@ export const resources: Record<string, ResourceDef> = {
       { key: "port", label: "Listen port", kind: "number", required: true },
       { key: "protocol", label: "Protocol", kind: "choice", options: ["tcp", "udp"], default: "tcp" },
       { key: "backend", label: "Backend", required: true, hint: "host:port" },
-      { key: "ip_list", label: "IP list", hint: "Optional: only these addresses may connect" },
+      { key: "ip_list", label: "IP list", kind: "choice", optionsFrom: async () => (await api.ipLists()).map((l) => l.name), noneLabel: "None (anyone may connect)" },
     ],
     body: (v) => ({ name: v.name, port: Number(v.port), udp: v.protocol === "udp", backend: v.backend, ip_list: v.ip_list || "" }),
     fromRow: (r) => ({ name: String(r.name), port: Number(r.port), protocol: String(r.protocol), backend: String(r.backend), ip_list: String(r.ip_list ?? "") }),

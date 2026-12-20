@@ -24,13 +24,15 @@ const f = reactive({ name: "", aliases: "", mode: "proxy", upstream: "http://127
 const certs = ref<{ label: string; value: string }[]>([{ label: "No HTTPS", value: "" }])
 const ipLists = ref<{ label: string; value: string }[]>([{ label: "None", value: "" }])
 const limits = ref<{ label: string; value: string }[]>([{ label: "None", value: "" }])
+const groups = ref<{ label: string; value: string }[]>([{ label: "An address (below)", value: "" }])
 const changes = ref<PlannedChange[]>([])
 const error = ref("")
 const rolledBack = ref(false)
 const busy = ref(false)
 
 onMounted(async () => {
-  const [c, i, r] = await Promise.all([api.certificates(), api.ipLists(), api.rateLimits()])
+  const [c, i, r, g] = await Promise.all([api.certificates(), api.ipLists(), api.rateLimits(), api.upstreams()])
+  groups.value = [{ label: "An address (below)", value: "" }, ...g.map((x) => ({ label: x.name, value: x.name }))]
   certs.value = [{ label: "No HTTPS", value: "" }, ...c.filter((x) => x.source === "gonix").map((x) => ({ label: `${x.name} (${x.remaining})`, value: x.name }))]
   ipLists.value = [{ label: "None", value: "" }, ...i.map((x) => ({ label: x.name, value: x.name }))]
   limits.value = [{ label: "None", value: "" }, ...r.map((x) => ({ label: x.Name, value: x.Name }))]
@@ -88,7 +90,8 @@ async function create() {
       <template v-else-if="step === 1">
         <Select id="h-mode" v-model="f.mode" label="What does it do?" :options="modes" />
         <template v-if="f.mode === 'proxy'">
-          <Field id="h-up" v-model="f.upstream" label="Send requests to" hint="e.g. http://127.0.0.1:3000" />
+          <Select v-if="groups.length > 1" id="h-group" v-model="f.group" label="Upstream group" :options="groups" />
+          <Field v-if="!f.group" id="h-up" v-model="f.upstream" label="Send requests to" hint="e.g. http://127.0.0.1:3000" />
           <Checkbox v-model="f.websocket" label="WebSocket support" />
         </template>
         <Field v-else-if="f.mode === 'static'" id="h-root" v-model="f.root" label="Folder to serve" hint="e.g. /var/www/shop" />
