@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import logo from "@/assets/logo.png"
 import { computed } from "vue"
 import { RouterLink, useRoute, useRouter } from "vue-router"
 
@@ -48,7 +49,7 @@ async function signOut() {
   <div class="flex min-h-full">
     <aside class="sticky top-0 flex h-screen w-[248px] shrink-0 flex-col overflow-y-auto border-r border-border bg-surface" aria-label="Main">
       <div class="flex items-center gap-2.5 px-5 py-5">
-        <span class="grid size-8 place-items-center rounded-input bg-accent text-sm font-bold text-white" aria-hidden="true">G</span>
+        <img :src="logo" alt="" class="size-8" aria-hidden="true" />
         <span class="text-base font-bold text-text">GoNix</span>
       </div>
       <nav class="flex flex-col gap-5 px-3 pb-6">
